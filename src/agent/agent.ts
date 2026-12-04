@@ -10,7 +10,7 @@ import { asArray, asObject, parseJson } from '../utils/json.js';
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import { addChange, type NoteChange } from './changes.js';
-import type { AgentConfig, CheckinType, ContextData, VaultAction } from '../config/types.js';
+import type { AgentConfig, CheckinType, ContextData, FocusSession, Task, VaultAction } from '../config/types.js';
 import type { Store } from '../store/store.js';
 import type { EngineSession } from '../engines/types.js';
 import { loadAgentConfig } from '../config/loader.js';
@@ -748,7 +748,23 @@ export class Agent {
       const diff = this.focus.diffDoingTasks(prevLines, currentLines);
       await this.store.setSessionState('kanban_doing_snapshot', JSON.stringify(currentLines));
 
-      for (const removedLine of diff.removed) {
+      // A card renamed in Doing keeps its session (and its pending estimate).
+      for (const { from, to } of diff.edited) {
+        const task = doing.find(t => (t.rawLine || t.text) === to);
+        if (!task) continue;
+        const session = (await this.store.getActiveSessions()).find(s => s.rawTaskLine === from);
+        if (session) await this.store.updateFocusSession(session.id, { rawTaskLine: to, taskText: task.text });
+        const awaiting = this.focus.getAwaitingEstimate();
+        if (awaiting?.rawLine === from) this.focus.setAwaitingEstimate(to, task.text, task.id);
+      }
+
+      // A session whose card is no longer in Doing (missed by an earlier poll) is closed like a removal,
+      // so it cannot keep nudging and trip the WIP guard.
+      const inDoing = (s: FocusSession) => doing.some(t => (s.cardId && t.id === s.cardId) || (t.rawLine || t.text) === s.rawTaskLine);
+      const orphans = (await this.store.getActiveSessions()).filter(s => !inDoing(s)).map(s => s.rawTaskLine);
+      const removedLines = [...new Set([...diff.removed, ...orphans])];
+
+      for (const removedLine of removedLines) {
         const sessions = await this.store.getActiveSessions();
         const removedId = extractCardId(removedLine);
         const match = sessions.find(s => (removedId && s.cardId === removedId) || s.rawTaskLine === removedLine);
@@ -792,22 +808,30 @@ export class Agent {
         await this.notify(`"${task.text}" has been in Doing for ${days} days. Moved it to Backlog. Bring it back with a plan if it still matters.`, 'stuck-task');
       }
 
-      for (const addedLine of diff.added) {
-        const task = doing.find(t => (t.rawLine || t.text) === addedLine);
-        if (!task) continue;
+      // Cards dragged into Doing in one go get one message, not one per card.
+      const added = diff.added
+        .map(line => doing.find(t => (t.rawLine || t.text) === line))
+        .filter((t): t is Task => !!t);
+      if (added.length) {
         const guard = checkGuard(await this.store.getActiveSessions());
         if (guard.action === 'block') {
           await this.notify(guard.message, 'wip-guard');
-          continue;
+        } else {
+          const parts: string[] = [];
+          if (guard.action === 'warn') {
+            await this.store.recordWipOverride();
+            const week = await this.store.getWipOverridesThisWeek();
+            parts.push(guard.message);
+            if (week >= 3) parts.push(`(${week} WIP overrides this week. Raise the limit, or are you overloaded?)`);
+          }
+          const first = added[0];
+          this.focus.setAwaitingEstimate(first.rawLine || first.text, first.text, first.id);
+          const names = added.map(t => `"${t.text}"`).join(' and ');
+          parts.push(added.length === 1
+            ? `Starting ${names}. How long do you think it'll take?`
+            : `Starting ${names}. How long for "${first.text}"?`);
+          await this.notify(parts.join(' '), guard.action === 'warn' ? 'wip-guard' : 'task-start');
         }
-        if (guard.action === 'warn') {
-          await this.store.recordWipOverride();
-          await this.notify(guard.message, 'wip-guard');
-          const week = await this.store.getWipOverridesThisWeek();
-          if (week >= 3) await this.notify(`That's ${week} WIP overrides this week. Raise the limit, or are you overloaded?`, 'wip-guard');
-        }
-        this.focus.setAwaitingEstimate(addedLine, task.text, task.id);
-        await this.notify(`Starting "${task.text}". How long do you think it'll take?`, 'task-start');
       }
     } catch (err) {
       logger.error('Kanban poll error', err);

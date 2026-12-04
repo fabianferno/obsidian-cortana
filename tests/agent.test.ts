@@ -370,6 +370,49 @@ describe('Agent', () => {
     }
   });
 
+  describe('the Doing column poll', () => {
+    const file = () => join(vault, 'Kanban.md');
+    const doing = (...cards: string[]) => ['## Backlog', '', '## To Do', '', '## Doing', ...cards, '', '## Done', ''].join('\n');
+    beforeEach(() => {
+      const noon = new Date();
+      noon.setHours(12, 0, 0, 0);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: noon });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('sends one message when several cards enter Doing at once, even past the WIP limit', async () => {
+      writeFileSync(file(), doing('- [ ] Portfolio'));
+      await agent.pollKanban();
+      await agent.handleUserMessage('about an hour');
+      delivered.length = 0;
+      writeFileSync(file(), doing('- [ ] Portfolio', '- [ ] Edit video A', '- [ ] Edit video B'));
+      await agent.pollKanban();
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0].text).toMatch(/You're on Portfolio.*Starting "Edit video A" and "Edit video B"\. How long for "Edit video A"\?/);
+    });
+
+    it('keeps the session when a card is renamed in Doing, and closes it when the card lands in Done', async () => {
+      writeFileSync(file(), doing('- [ ] Figure out portfolio updates'));
+      await agent.pollKanban();
+      await agent.handleUserMessage('about an hour');
+      writeFileSync(file(), doing('- [ ] Figure out portfolio updates for Wholeseat Guardian'));
+      await agent.pollKanban();
+      expect((await store.getActiveSessions())[0].rawTaskLine).toBe('Figure out portfolio updates for Wholeseat Guardian');
+      writeFileSync(file(), doing().replace('## Done\n', '## Done\n- [x] Figure out portfolio updates for Wholeseat Guardian\n'));
+      await agent.pollKanban();
+      expect(await store.getActiveSessions()).toHaveLength(0);
+    });
+
+    it('closes a session whose card left Doing without the poll seeing it', async () => {
+      writeFileSync(file(), doing('- [ ] Portfolio'));
+      await agent.pollKanban();
+      await agent.handleUserMessage('about an hour');
+      await store.updateFocusSession((await store.getActiveSessions())[0].id, { rawTaskLine: 'Old name' });
+      await agent.pollKanban();
+      expect(await store.getActiveSessions()).toHaveLength(0);
+    });
+  });
+
   describe('while waiting on an estimate', () => {
     beforeEach(async () => {
       const noon = new Date();

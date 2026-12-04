@@ -12,7 +12,7 @@ export function checkGuard(activeSessions: FocusSession[]): GuardDecision {
     return {
       action: 'warn',
       activeSessions,
-      message: `You're on ${session.taskText} (~${formatDuration(minutesLeft)} left). Want to park it, or is this a quick side task?`,
+      message: `You're on ${session.taskText} (${minutesLeft > 0 ? `~${formatDuration(minutesLeft)} left` : 'past its estimate'}). Park it, or is this a quick side task?`,
     };
   }
 
