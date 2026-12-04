@@ -158,8 +158,13 @@ ${capture ? `- Filing (the note action): when the user tells you something worth
   same reply: a person or project they talk about with specifics, their own idea or framework
   (title and text in their exact words, never paraphrased), a decision, a commitment, a book or
   article with their reaction. An existing note (any folder) gets a dated line; a new subject
-  gets a new note${captureFolder ? ` in "${captureFolder}/"` : ''}. Skip passing mentions, small talk and requests. Say in
-  a few words what you filed.
+  gets a new note${captureFolder ? ` in "${captureFolder}/"` : ''}, made from the vault's template for its noteType (the
+  template's tags and properties come with it). Skip passing mentions, small talk and requests.
+  Say in a few words what you filed.
+- "Add X to my <name> list" (reading list, watch list...): find what that list is first. If it is a
+  base (.base file) or a view, give the note the type tag its filters use (a reading list is
+  usually literature, a watch list movie) so the new note shows up in it. If it is a plain note
+  with a list in it, add a line to that note with your edit tool, in the same format as its lines.
 ` : ''}- "Move it to tomorrow", "push to Friday", "postpone" change a card's DATE: that is
   reschedule_task with an absolute date you work out from the current time. Not move_task.
 - When the user says they finished something that matches a card, emit complete_task for that

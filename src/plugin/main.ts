@@ -9,7 +9,7 @@ import ORT_GLUE from 'virtual:ort-glue';
 import { Agent, type AgentSettings } from '../agent/agent.js';
 import type { VaultOps } from '../vault/ops.js';
 import { Store, type StoreData } from '../store/store.js';
-import { boardFile, getLayout, setLayout, setVaultPath } from '../config/paths.js';
+import { boardFile, getLayout, setConfigDir, setLayout, setVaultPath } from '../config/paths.js';
 import { checkEngine, createEngine, ENGINE_INFO, type EngineSession } from '../engines/index.js';
 import { shellEnv } from '../engines/shell-env.js';
 import { VoiceSession } from '../voice/session.js';
@@ -93,6 +93,7 @@ export default class CortanaPlugin extends Plugin {
     this.vaultPath = this.app.vault.adapter.getBasePath();
     setVaultPath(this.vaultPath);
     setLayout(this.settings.layout);
+    setConfigDir(this.app.vault.configDir);
 
     this.registerView(VIEW_TYPE, (leaf) => new CortanaView(leaf, this));
     this.addRibbonIcon('audio-lines', 'Open Cortana', () => void this.openPanel());

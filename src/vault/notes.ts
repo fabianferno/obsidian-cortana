@@ -86,10 +86,10 @@ export function appendTimeline(content: string, line: string): string {
     lines.splice(insertAt, 0, line);
     return lines.join('\n') + '\n';
   }
-  const r = lines.findIndex(l => REFERENCES_RE.test(l));
+  let r = lines.findIndex(l => REFERENCES_RE.test(l));
   const block = ['## Timeline', line, ''];
   if (r !== -1) {
-    while (r > 0 && lines[r - 1].trim() === '' && lines[r - 2]?.trim() === '') lines.splice(r - 1, 1);
+    while (r > 1 && lines[r - 1].trim() === '' && lines[r - 2].trim() === '') lines.splice(--r, 1);
     const at = lines.findIndex(l => REFERENCES_RE.test(l));
     if (at > 0 && lines[at - 1].trim() !== '') block.unshift('');
     lines.splice(at, 0, ...block);

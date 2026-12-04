@@ -28,6 +28,16 @@ export const DEFAULT_LAYOUT: VaultLayout = {
 };
 
 let vaultRoot = '';
+// Obsidian's config folder; the plugin sets it from app.vault.configDir. Empty until then.
+let configDir = '';
+
+export function setConfigDir(dir: string): void {
+  if (dir) configDir = dir;
+}
+
+export function getConfigDir(): string {
+  return configDir;
+}
 let layout: VaultLayout = { ...DEFAULT_LAYOUT };
 
 export function setVaultPath(p: string): void {
