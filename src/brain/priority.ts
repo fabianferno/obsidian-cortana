@@ -35,8 +35,9 @@ export function scorePriority(
     reasons.push(`Aligns with goal: "${matchedGoal}"`);
   }
 
-  // Staleness (15%)
-  const daysInColumn = task.daysInCurrentColumn || 0;
+  // Staleness (15%). Not for Backlog: sitting there is normal, and the weekly
+  // Backlog review asks about the oldest cards instead.
+  const daysInColumn = task.column === 'Backlog' ? 0 : task.daysInCurrentColumn || 0;
   if (daysInColumn > 14) {
     score += 15;
     reasons.push(`Sitting for ${daysInColumn} days, decide or kill`);
@@ -76,22 +77,35 @@ function diffDays(a: Date, b: Date): number {
   return Math.floor((a.getTime() - b.getTime()) / msPerDay);
 }
 
-function findGoalAlignment(taskText: string, goalsContent: string): string | null {
-  const lines = goalsContent.split('\n').filter(l => l.trim().startsWith('- [ ]') || l.trim().startsWith('- [x]'));
-
-  for (const line of lines) {
-    const goalText = line.replace(/^- \[[ xX]\]\s*/, '').trim();
-    // Check if task keywords overlap with goal keywords
-    const goalWords = goalText.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-    const taskWords = taskText.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-
-    const overlap = goalWords.filter(gw => taskWords.some(tw => tw.includes(gw) || gw.includes(tw)));
-    if (overlap.length >= 1) {
-      return goalText;
-    }
+/**
+ * The open goals in goals.md: every bullet ("- x" or "- [ ] x") outside the
+ * Anti-goals section. Ticked goals ("- [x]") are finished and left out.
+ */
+export function goalLines(goalsContent: string): string[] {
+  const goals: string[] = [];
+  let skip = false;
+  for (const line of goalsContent.split('\n')) {
+    const heading = line.match(/^#{1,6}\s+(.*)$/);
+    if (heading) { skip = /anti-?goals/i.test(heading[1]); continue; }
+    const bullet = line.trim().match(/^[-*]\s+(?:\[([ xX])\]\s*)?(.+)$/);
+    if (!bullet || skip || (bullet[1] && bullet[1] !== ' ')) continue;
+    goals.push(bullet[2].trim());
   }
+  return goals;
+}
 
-  return null;
+/** Words too common to tie a card to a goal. */
+const COMMON = new Set(['this', 'that', 'with', 'from', 'have', 'more', 'into', 'your', 'each', 'every', 'than', 'then', 'them', 'they', 'will', 'what', 'when', 'week', 'weekly', 'month', 'year', 'quarter', 'done', 'make', 'some', 'about', 'just', 'over', 'less', 'least', 'most', 'before', 'after', 'time', 'times']);
+const keywords = (s: string) => s.toLowerCase().split(/[\s.,;:!?()"']+/).filter(w => w.length > 3 && !COMMON.has(w));
+
+/** True when the card and the goal share a keyword (either one containing the other). */
+export function matchesGoal(taskText: string, goal: string): boolean {
+  const taskWords = keywords(taskText);
+  return keywords(goal).some(gw => taskWords.some(tw => tw.includes(gw) || gw.includes(tw)));
+}
+
+function findGoalAlignment(taskText: string, goalsContent: string): string | null {
+  return goalLines(goalsContent).find(goal => matchesGoal(taskText, goal)) ?? null;
 }
 
 function getCurrentProject(doingTasks: Task[]): string | null {

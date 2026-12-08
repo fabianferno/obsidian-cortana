@@ -7,12 +7,15 @@
 
 import type { PendingConfigEdit, VaultAction } from '../config/types.js';
 import type { Store } from '../store/store.js';
-import { mutateKanban, findDailyCard, appendMemoryEntry, updateCardDeadlineByTitle, editCardText, createBoard } from '../vault/writer.js';
+import { mutateKanban, findDailyCard, appendMemoryEntry, updateCardDeadlineByTitle, editCardText, createBoard, sortColumn, removeCard } from '../vault/writer.js';
+import { getVaultState } from '../context/vault-state.js';
+import { scorePriority } from '../brain/priority.js';
+import { loadAgentConfig } from '../config/loader.js';
 import { handlePersonMention } from '../journal/people.js';
 import { handleLiteratureMention } from '../journal/literature.js';
 import { captureToNote } from '../journal/capture.js';
 import { applyConfigEdit, describeEdit, GATED_FILES } from '../config/editor.js';
-import { getLayout } from '../config/paths.js';
+import { agentDir, getLayout } from '../config/paths.js';
 import type { NoteChange } from './changes.js';
 import { createLogger } from '../utils/logger.js';
 import { vaultRel, type VaultOps } from '../vault/ops.js';
@@ -21,7 +24,7 @@ import { repairBoard } from '../vault/repair.js';
 const logger = createLogger('actions');
 
 export const PENDING_EDIT_KEY = 'pending_config_edit';
-/** The board before the last repair_board, for /undoboard. */
+/** The board before the last repair_board, sort_column or remove_task, for /undoboard. */
 export const BOARD_BACKUP_KEY = 'board_repair_backup';
 const PENDING_EDIT_TTL_MS = 30 * 60 * 1000;
 
@@ -44,9 +47,29 @@ export async function getPendingConfigEdit(store: Store, now = Date.now()): Prom
   }
 }
 
+/**
+ * Reorders one column by the priority score (see sortColumn) and keeps the old
+ * board for /undoboard. `ranked` is false when no card scored, so nothing could move.
+ */
+export async function sortColumnByPriority(vaultPath: string, ops: VaultOps, store: Store, column: string): Promise<{ found: boolean; ranked: boolean; changed: boolean; top: string[] }> {
+  const state = await getVaultState(vaultPath, store);
+  const goals = loadAgentConfig(agentDir(vaultPath)).goals;
+  let ranked = false;
+  const res = await sortColumn(ops, vaultPath, column, task => {
+    const { score } = scorePriority(task, goals, state);
+    if (score > 0) ranked = true;
+    return score;
+  });
+  const changed = res.before !== res.after;
+  if (changed) await store.setSessionState(BOARD_BACKUP_KEY, JSON.stringify({ before: res.before, after: res.after }));
+  return { found: res.found, ranked, changed, top: res.order.slice(0, 3) };
+}
+
 export interface ActionResult {
   text: string;
   ok: boolean;
+  /** Said even when the engine spoke: it could not know this result (a sort's new order). */
+  always?: boolean;
 }
 
 export async function executeVaultActions(
@@ -112,6 +135,31 @@ export async function executeVaultActions(
             fail(`I didn't save the board repair: ${res.problems.slice(0, 3).join('; ')}. The board is unchanged.`);
           } else if (res.changed) {
             await store.setSessionState(BOARD_BACKUP_KEY, JSON.stringify(res.backup));
+            board();
+          }
+          break;
+        }
+        case 'remove_task': {
+          if (findDailyCard(vaultPath, action.task)) {
+            fail(`"${action.task}" is a Daily card, so I left it. Delete it on the board if you no longer want the habit.`);
+            break;
+          }
+          const res = await removeCard(ops, vaultPath, action.task);
+          if (!res) fail(`I couldn't find "${action.task}" on the board, so nothing was removed.`);
+          else {
+            await store.setSessionState(BOARD_BACKUP_KEY, JSON.stringify(res));
+            board();
+          }
+          break;
+        }
+        case 'sort_column': {
+          const res = await sortColumnByPriority(vaultPath, ops, store, action.column);
+          const top = res.top.map(t => `"${t}"`).join(', ');
+          if (!res.found) fail(`There is no "${action.column}" column on the board, so nothing was sorted.`);
+          else if (!res.ranked) fail(`No card in ${action.column} has a due date or matches a goal, so there is nothing to sort by. It is unchanged.`);
+          else if (!res.changed) results.push({ text: `${action.column} is already in priority order. Top: ${top}.`, ok: true, always: true });
+          else {
+            results.push({ text: `Sorted ${action.column} by priority. Top: ${top}. Say /undoboard to put it back.`, ok: true, always: true });
             board();
           }
           break;

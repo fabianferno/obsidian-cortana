@@ -36,6 +36,14 @@ export async function getVaultState(
     if (task.id) await store.trackTaskFirstSeen(task.id, 'Doing', today);
   }
 
+  // Track first-seen for Backlog tasks: the weekly Backlog review asks about the oldest.
+  for (const task of backlog) {
+    if (!task.id) continue;
+    await store.trackTaskFirstSeen(task.id, 'Backlog', today);
+    const firstSeen = await store.getTaskFirstSeen(task.id, 'Backlog');
+    if (firstSeen) task.daysInCurrentColumn = Math.floor((Date.now() - new Date(firstSeen).getTime()) / (1000 * 60 * 60 * 24));
+  }
+
   // Track first-seen for Done tasks — used to determine which were completed today
   for (const task of done) {
     if (task.id) await store.trackTaskFirstSeen(task.id, 'Done', today);
@@ -82,8 +90,9 @@ export async function getVaultState(
 
   const workoutStreak = await store.getWorkoutStreak();
 
-  // What the last Daily reset found unticked, if that day was yesterday.
-  const yesterday = new Date();
+  // What the last Daily reset found unticked, if that day was yesterday. The day
+  // turns at 4am, as in Agent.resetDailyIfNewDay.
+  const yesterday = new Date(Date.now() - 4 * 3600 * 1000);
   yesterday.setDate(yesterday.getDate() - 1);
   const lastReset = asObject(parseJson((await store.getSessionState('daily_missed')) ?? ''));
   const dailyMissedYesterday = lastReset.date === localDate(yesterday)

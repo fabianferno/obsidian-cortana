@@ -33,6 +33,14 @@ export interface CortanaSettings {
   pulses: boolean;
   capture: boolean;
   graduate: boolean;
+  /** Once a day, put the Backlog in priority order. */
+  sortBacklog: boolean;
+  /** The Sunday evening review and the weekly Backlog review. */
+  weeklyReview: boolean;
+  /** A reminder shortly before a card with a time. */
+  timedReminders: boolean;
+  /** When To Do and Doing are both empty, move the top Backlog card to To Do. */
+  fillToDo: boolean;
   graduatePerDay: number;
   /** Show the agent which note is open and what is selected (never daily notes or the board). */
   seeWorkspace: boolean;
@@ -89,6 +97,10 @@ export const DEFAULT_SETTINGS: CortanaSettings = {
   capture: true,
   // Off until the user turns it on: it moves notes, so it should never start by surprise.
   graduate: false,
+  sortBacklog: true,
+  weeklyReview: true,
+  timedReminders: true,
+  fillToDo: false,
   graduatePerDay: 5,
   seeWorkspace: true,
 

@@ -27,6 +27,8 @@ export const ACTION_SCHEMA: Record<string, string[]> = {
   reschedule_task: ['task', 'newDate'],
   edit_task: ['task', 'text'],
   repair_board: ['content'],
+  sort_column: ['column'],
+  remove_task: ['task'],
   create_board: [],
   set_estimate: ['minutes'],
   note: ['title', 'noteType', 'text'],
@@ -155,6 +157,8 @@ export function describeActions(actions: VaultAction[] | undefined): string {
           return `Marked "${action.task}" done.`;
         case 'add_task':
           return `Added "${action.text}" to ${action.column}.`;
+        case 'remove_task':
+          return `Removed "${action.task}". Say /undoboard to put it back.`;
         case 'edit_task':
           return `Changed the card to "${action.text}".`;
         case 'repair_board':

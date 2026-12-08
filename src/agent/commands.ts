@@ -13,7 +13,7 @@ export const COMMANDS: SlashCommand[] = [
   { name: '/status', description: 'Show whether Cortana is paused' },
   { name: '/graduate', description: 'Run the note pass on capture notes now' },
   { name: '/clearboard', description: 'Empty Done and Archive (asks first)' },
-  { name: '/undoboard', description: 'Undo the last board repair' },
+  { name: '/undoboard', description: 'Undo the last board repair or sort' },
 ];
 
 /**

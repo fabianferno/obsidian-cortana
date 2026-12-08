@@ -11,6 +11,7 @@ import type {
   CheckinType, AgentConfig, ContextData, Signal, FocusSession, PendingConfigEdit, VaultStateContext,
 } from '../config/types.js';
 import { scorePriority } from './priority.js';
+import type { WeeklyReview } from '../checkins/review.js';
 import { describeEdit } from '../config/editor.js';
 import { formatDuration } from '../utils/format.js';
 import { getLayout } from '../config/paths.js';
@@ -145,6 +146,8 @@ The block is never shown or spoken. Put a JSON array of one or more actions in i
 - {"type":"add_task","text":"<card text>","column":"<column>"}
 - {"type":"reschedule_task","task":"<exact card text>","newDate":"YYYY-MM-DD"}
 - {"type":"edit_task","task":"<exact card text>","text":"<the card's new text>"} - rewrites a card in place to fix a typo, reword it or clean up bad formatting (a doubled "- [ ]", stray characters). Column, date and id stay; give only the words.
+- {"type":"remove_task","task":"<exact card text>"} - deletes a card. Only after the user clearly said to drop or delete that card; never for a Daily card.
+- {"type":"sort_column","column":"<column>"} - when the user asks to prioritise, sort or rearrange a column (usually Backlog): the plugin reorders its cards by the priority score, highest first, and tells the user the new top cards itself. Do not list an order yourself, and do not send it unasked.
 - {"type":"create_board"} - only when there is no board and the user said yes to making one. Makes Backlog, To Do, Doing and Done at the board path.
 - {"type":"repair_board","content":"<the whole corrected board file>"} - for board damage edit_task cannot fix: lines that are not proper cards (a "12|" prefix, an indented "- [ ]"), a second settings block, a card with two ids. Read the board file first, then send ALL of it back with only the broken parts fixed: keep every card, every ^id, every column heading, the frontmatter and the settings block. The plugin refuses a repair that loses any of them; the user can revert one with /undoboard. Say what you fixed.
 - {"type":"note","title":"<note name>","noteType":"<type tag: people|projects|org|concept|meeting|literature|personal|...>","text":"<what to record, in the user's words>"}
@@ -210,6 +213,10 @@ export interface TurnOptions {
   secondBrain?: { moved: string[]; asked: number; trashed: string[]; waiting: number };
   /** What the user has open in Obsidian (reply turns only). */
   workspace?: WorkspaceSnapshot | null;
+  /** The end-of-week review (the evening check-in on Sunday). */
+  weekly?: WeeklyReview;
+  /** The weekly Backlog review (a morning check-in): the cards that have sat there longest. */
+  backlogReview?: { text: string; days: number }[];
   /** A focus_drift check-in: the timed card and the notes typed in instead. */
   drift?: { task: string; runningMin: number; notes: { path: string; minutes: number }[] };
 }
@@ -244,6 +251,30 @@ function formatSecondBrain(s: NonNullable<TurnOptions['secondBrain']>): string {
     `- Notes waiting on the user's answer: ${s.waiting}`,
   ].filter(Boolean);
   return `\n# Second brain (mention in one short sentence: what moved, and how many notes wait for an answer)\n${lines.join('\n')}\n`;
+}
+
+function formatWeekly(w: WeeklyReview): string {
+  const lines = [
+    `- Finished this week: ${w.finished.join(', ') || 'nothing reached Done'}`,
+    w.sessions.length ? `- Focus sessions (estimated -> actual): ${w.sessions.map(s => `${s.task} (${formatDuration(s.estimated)} -> ${formatDuration(s.actual)})`).join(', ')}` : '',
+    w.habitsMissed.length ? `- Habits missed (of ${w.habitDays} recorded days): ${w.habitsMissed.map(h => `${h.habit} ${h.days}`).join(', ')}` : '',
+    w.goalsWithoutCards.length ? `- Goals with no card on the board: ${w.goalsWithoutCards.join('; ')}` : '',
+  ].filter(Boolean);
+  return `\n# Weekly review
+It is the end of the week: do this instead of the usual wind-down. Max 6 sentences. Say what got
+done, then ONE honest observation the data supports (estimates against actual time, or a habit that
+keeps slipping), with no lecture. If a goal has no card, name one such goal and ask whether to add a
+card for it; emit add_task only after a yes. Otherwise end with one question about next week.
+${lines.join('\n')}
+`;
+}
+
+function formatBacklogReview(cards: NonNullable<TurnOptions['backlogReview']>): string {
+  return `\n# Backlog review (once a week)
+After the briefing, name these cards and ask for each: do it this week, give it a date, or delete
+it? Change nothing now. When the user answers: move_task to To Do, reschedule_task, or remove_task.
+${cards.map(c => `- ${c.text} (${c.days} days in Backlog)`).join('\n')}
+`;
 }
 
 function formatCoordinates(c: { lat: number; lng: number }): string {
@@ -307,7 +338,7 @@ ${v.boardMissing ? boardMissingNote(v.boardMissing) : `- Columns: ${opts.columns
 
 # Priority scores (use these for opinionated recommendations; a top card still in Backlog means: suggest moving it to To Do)
 ${formatPriorityScores(context, config)}
-${buildFocusSessionContext(opts.activeSessions, opts.completedToday)}${opts.secondBrain ? formatSecondBrain(opts.secondBrain) : ''}
+${buildFocusSessionContext(opts.activeSessions, opts.completedToday)}${opts.secondBrain ? formatSecondBrain(opts.secondBrain) : ''}${opts.weekly ? formatWeekly(opts.weekly) : ''}${opts.backlogReview?.length ? formatBacklogReview(opts.backlogReview) : ''}
 # Signals
 ${signals.map(s => `- ${s.type}: ${JSON.stringify(s.payload)}`).join('\n') || '- none'}
 ${pending}${estimateAsk}
@@ -367,7 +398,7 @@ export function getCheckinInstructions(type: CheckinType): string {
     case 'pulse':
       return 'Generate a 1-2 sentence pulse. Quick, specific, actionable. Yes/no reply path.';
     case 'morning_checkpoint':
-      return 'Generate a morning briefing. Tell the user their top 3 priorities with brief reasoning (from the priority scores; if one is still in Backlog, offer to move it to To Do, and only after a yes emit move_task). Include calendar context if known. Include one non-work habit. Max 8 sentences. If any tasks were parked yesterday, mention them first and ask if the user wants to pick them back up or drop them.';
+      return 'Generate a morning briefing. Tell the user their top 3 priorities with brief reasoning (from the priority scores; if one is still in Backlog, offer to move it to To Do, and only after a yes emit move_task). Include calendar context if known. Include one non-work habit. Max 8 sentences. If "Overdue" lists cards, name up to three and ask for each: today, a new date, or drop it? Change nothing until the user answers; then emit reschedule_task (with the current date for "today") or, for a drop, remove_task. If any tasks were parked yesterday, mention them first and ask if the user wants to pick them back up or drop them.';
     case 'midday_checkpoint':
       return 'Check progress on the morning plan. Ask about specific tasks by name. Reprioritize if signals suggest drift. Max 5 sentences. If the user has an active focus session, reference it by name and ask if they\'re on track. If idle, suggest the top priority from the priority scores.';
     case 'evening_checkpoint':

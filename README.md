@@ -57,7 +57,11 @@ notes with its own tools. Changes to the kanban board and the agent's own files 
 "agent actions": the engine ends its reply with a small JSON block, and the plugin applies it
 with tested writers that keep the board format intact. To fix a damaged board, the engine sends
 back the whole corrected file; the plugin saves it only if every card, id, column and the Kanban
-settings are still there, and `/undoboard` puts the old version back. Edits to the agent's
+settings are still there, and `/undoboard` puts the old version back. Ask it to prioritise a
+column ("prioritise my backlog") and it reorders that column's cards by due date, goals and
+current focus; cards that tie keep your order, and `/undoboard` reverts that too. It also does
+this for the Backlog once a day and tells you when the order changed ("Keep the Backlog in
+priority order" in settings turns it off). Edits to the agent's
 personality files are proposed first and only applied after you say yes.
 
 The agent never reads or writes your daily notes folder. With Claude Code this is enforced
@@ -149,7 +153,7 @@ Updating from 0.1.x: the old Kokoro voice model is deleted from the cache automa
 - Type `/` in the box for a menu of commands (arrow keys, Enter to run, Tab to fill in).
   `/pause` and `/resume` turn check-ins off and on. `/clear` starts a fresh conversation.
   `/status` shows whether the agent is paused. `/clearboard` empties Done and Archive (asks
-  first). `/graduate` runs the daily note pass now. `/undoboard` reverts the last board repair.
+  first). `/graduate` runs the daily note pass now. `/undoboard` reverts the last board repair, sort or deleted card.
 
 Things to try: "What should I work on?", "Add call the bank to To Do", "Push the gym card to
 Friday", "I'm done with the intro", "What do I know about Priya?", "From now on, never use
@@ -165,6 +169,11 @@ emoji with me".
 | In between | Short adaptive nudges. More often with deadlines, less when you are busy or ignoring them. |
 | Board changes | A card moved into Doing starts a focus session ("how long will it take?"). Finishing, parking or abandoning it is noticed. A card stuck in Doing for 7 days goes back to Backlog. |
 | During a focus session | When time is up and you are in the card's note, the nudge asks how much longer instead of what is blocking you. If you spend 10+ minutes of a session typing in notes unrelated to the card, Cortana checks once whether those notes serve the card, and says one light sentence only if they don't. Needs **See what you have open** and **Nudges between check-ins**. |
+| Morning, with overdue cards | Names up to three overdue cards and asks for each: today, a new date, or drop it. Nothing changes until you answer. |
+| Morning, once a week | Names the three cards that have sat longest in Backlog (two weeks or more) and asks: do it this week, give it a date, or delete it. Skipped on a morning with overdue cards. |
+| Sunday evening | A review of the week instead of the usual wind-down: what reached Done, estimates against actual time, habits missed, and goals in `goals.md` that no card matches. |
+| Before a timed card | One reminder up to 15 minutes before a card with a time today (`@@{14:00}`), or a Daily habit with a time. |
+| When To Do runs dry | Off by default. When To Do and Doing are both empty, the top Backlog card moves to To Do, at most once a day, and it says which. |
 
 ## Your notes
 

@@ -93,6 +93,9 @@ tag equal to the version (no "v"). `.github/workflows/release.yml` builds and at
   voices get them stripped.
 - `src/checkins/scheduler.ts` - daily checkpoints at local HH:MM, missed-checkpoint catch-up,
   adaptive pulse.
+- `src/checkins/review.ts` - read-only lookups for what the agent raises on its own: the Sunday
+  weekly review, the weekly Backlog review (oldest cards), reminders before timed cards. The agent
+  (`weeklyExtras`, `remindTimedCards`, `fillToDo`, the daily Backlog sort) decides when.
 - `src/store/store.ts` - small JSON state, persisted by the plugin.
 - `src/vault/`, `src/journal/`, `src/config/` - board parser/writer, people/literature notes,
   personality loader/editor, vault layout (`paths.ts`, all folders configurable).

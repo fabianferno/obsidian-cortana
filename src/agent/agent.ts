@@ -14,6 +14,7 @@ import type { AgentConfig, CheckinType, ContextData, FocusSession, Task, VaultAc
 import type { Store } from '../store/store.js';
 import type { EngineSession } from '../engines/types.js';
 import { loadAgentConfig } from '../config/loader.js';
+import { appendAgentLog } from '../vault/agent-log.js';
 import { agentDir, boardFile, getLayout } from '../config/paths.js';
 import { ensureAgentFiles } from '../config/templates.js';
 import { assembleContext } from '../context/provider.js';
@@ -21,7 +22,7 @@ import { toIanaZone } from '../context/datetime.js';
 import { detectSignals } from '../brain/signals.js';
 import { buildSystemPrompt, buildTurn, type SpeechStyle, type TurnOptions } from '../brain/prompt-builder.js';
 import { ActionStreamFilter, describeActions, parseAgentReply } from '../brain/actions.js';
-import { BOARD_BACKUP_KEY, executeVaultActions, getPendingConfigEdit } from './execute-actions.js';
+import { BOARD_BACKUP_KEY, executeVaultActions, getPendingConfigEdit, sortColumnByPriority, type ActionResult } from './execute-actions.js';
 import { undoBoardRepair, type BoardBackup } from '../vault/repair.js';
 import {
   arePulsesSuppressed, calculateNextPulse, cancelPulse, isPulseScheduled, localDate, missedCheckpoint,
@@ -32,6 +33,8 @@ import type { WorkspaceSnapshot } from '../workspace/trail.js';
 import { detectDrift, isOnTask } from '../focus/drift.js';
 import { FocusTracker, extractCardId, locateRemovedCard } from '../focus/tracker.js';
 import { checkGuard } from '../focus/guard.js';
+import { scorePriority } from '../brain/priority.js';
+import { buildWeeklyReview, dueReminders, recordDailyHistory, staleBacklog, weekStart } from '../checkins/review.js';
 import { parseBareEstimate, parseTimeEstimate } from '../focus/estimator.js';
 import { parseInboxKanban } from '../vault/parser.js';
 import { autoMoveCompletedToDone, clearColumns, countColumnCards, ensureCardIds, mutateKanban, resetDailyColumn } from '../vault/writer.js';
@@ -53,6 +56,14 @@ export interface AgentSettings {
   graduate: boolean;
   /** Notes handled per daily pass. */
   graduatePerDay: number;
+  /** Once a day, put the Backlog in priority order. */
+  sortBacklog?: boolean;
+  /** The Sunday evening review and the weekly Backlog review. */
+  weeklyReview?: boolean;
+  /** A reminder shortly before a card with a time. */
+  timedReminders?: boolean;
+  /** When To Do and Doing are both empty, move the top Backlog card to To Do. */
+  fillToDo?: boolean;
   /** What the voice can do (cues, script). Changing it starts a fresh conversation. */
   speech?: SpeechStyle;
   /** The assistant's name; empty means the product name. Changing it starts a fresh conversation. */
@@ -295,15 +306,15 @@ export class Agent {
       return `Working through up to ${Math.max(1, this.settings.graduatePerDay)} capture notes now. I'll tell you when it's done.`;
     }
 
-    // Puts the board back as it was before the last repair_board.
+    // Puts the board back as it was before the last repair_board or sort_column.
     if (lower === '/undoboard') {
       const raw = await this.store.getSessionState(BOARD_BACKUP_KEY);
-      if (!raw) return 'There is no board repair to undo.';
+      if (!raw) return 'There is no board repair or sort to undo.';
       if (!(await undoBoardRepair(this.vaultOps, this.vaultPath, JSON.parse(raw) as BoardBackup))) {
-        return 'The board has changed since the repair, so I left it alone.';
+        return 'The board has changed since then, so I left it alone.';
       }
       await this.store.setSessionState(BOARD_BACKUP_KEY, '');
-      return 'The board is back to how it was before the repair.';
+      return 'The board is back to how it was.';
     }
 
     // Two-step board clear so a slip cannot wipe the board.
@@ -461,7 +472,7 @@ export class Agent {
     if (parsed.rejected.length) logger.warn('Rejected actions', parsed.rejected);
     let text = parsed.message;
     if (parsed.vaultActions.length) {
-      const results: { text: string; ok: boolean }[] = [];
+      const results: ActionResult[] = [];
       const vaultActions: VaultAction[] = [];
       for (const a of parsed.vaultActions) {
         if (a.type === 'set_estimate') results.push(await this.applyEstimate(a.minutes, a.task));
@@ -472,7 +483,7 @@ export class Agent {
       // The engine already says what it did; only failures are added. When it
       // said nothing, describe the actions so the change is not silent.
       const lines = text
-        ? results.filter(r => !r.ok).map(r => r.text)
+        ? results.filter(r => !r.ok || r.always).map(r => r.text)
         : [describeActions(parsed.vaultActions), ...results.map(r => r.text)];
       const addition = lines.filter(Boolean).join('\n');
       if (addition) {
@@ -502,7 +513,7 @@ export class Agent {
   }
 
   /** A check-in the agent starts: build the turn, run it, deliver the result. */
-  private async runProactive(kind: Exclude<CheckinType, 'reply'>, source: string, extra: Partial<Pick<TurnOptions, 'drift'>> = {}): Promise<string | null> {
+  private async runProactive(kind: Exclude<CheckinType, 'reply'>, source: string, extra: Partial<Pick<TurnOptions, 'drift' | 'weekly' | 'backlogReview'>> = {}): Promise<string | null> {
     if (!this.running || (await this.isPaused())) return null;
     try {
       const report = kind === 'morning_checkpoint' || kind === 'startup' ? await this.secondBrainReport() : undefined;
@@ -535,7 +546,35 @@ export class Agent {
     const runs = await this.lastCheckpointRuns();
     runs[kind] = localDate(new Date());
     await this.store.setSessionState('checkpoint_last_run', JSON.stringify(runs));
-    await this.runProactive(kind, `checkpoint:${kind.replace('_checkpoint', '')}`);
+    await this.runProactive(kind, `checkpoint:${kind.replace('_checkpoint', '')}`, await this.weeklyExtras(kind));
+  }
+
+  /**
+   * What a check-in carries once a week: the review on Sunday evening, and the
+   * oldest Backlog cards on the first morning of the week with nothing overdue
+   * (overdue cards get the morning's questions first). Public for tests.
+   */
+  async weeklyExtras(kind: CheckpointKind, now = new Date()): Promise<Partial<Pick<TurnOptions, 'weekly' | 'backlogReview'>>> {
+    if (!this.settings.weeklyReview || (await this.isPaused())) return {};
+    try {
+      const board = this.readBoard();
+      if (!board) return {};
+      if (kind === 'evening_checkpoint' && now.getDay() === 0) {
+        return { weekly: await buildWeeklyReview(board, this.store, this.config.goals, now) };
+      }
+      if (kind === 'morning_checkpoint') {
+        const week = weekStart(now);
+        if ((await this.store.getSessionState('backlog_review_week')) === week) return {};
+        const vault = (await this.getContext()).vault;
+        const stale = staleBacklog(vault.backlogTasks);
+        if (vault.overdueTasks.length || !stale.length) return {};
+        await this.store.setSessionState('backlog_review_week', week);
+        return { backlogReview: stale };
+      }
+    } catch (err) {
+      logger.error('Weekly review failed', err);
+    }
+    return {};
   }
 
   private async runPulse(): Promise<void> {
@@ -707,9 +746,11 @@ export class Agent {
         const last = await this.store.getSessionState('daily_reset');
         if (last === day) return;
         await this.store.setSessionState('daily_reset', day);
+        await this.sortBacklogForTheDay(day);
         if (!last) return;
         const r = await resetDailyColumn(this.vaultOps, this.vaultPath);
         await this.store.setSessionState('daily_missed', JSON.stringify({ date: last, missed: r.missed }));
+        await recordDailyHistory(this.store, last, r.missed);
         if (r.done.length) logger.info(`New day: unticked Daily cards ${r.done.join(', ')}`);
       } catch (err) {
         logger.error('Daily reset failed', err);
@@ -720,13 +761,75 @@ export class Agent {
     return this.dailyReset;
   }
 
+  /**
+   * The daily Backlog sort. Cards that score the same keep the user's order, so
+   * only dated, goal or focus cards rise. Says so (shown, not spoken) when the
+   * order changed; /undoboard reverts it.
+   */
+  private async sortBacklogForTheDay(day: string): Promise<void> {
+    if (!this.settings.sortBacklog || !existsSync(boardFile(this.vaultPath)) || (await this.isPaused())) return;
+    try {
+      const res = await sortColumnByPriority(this.vaultPath, this.vaultOps, this.store, 'Backlog');
+      if (!res.changed) return;
+      const top = res.top.map(t => `"${t}"`).join(', ');
+      await appendAgentLog(this.vaultOps, day, 'sort', `Backlog by priority. Top: ${top}`);
+      await this.notify(`I put your Backlog in priority order. Top: ${top}. Say /undoboard to put it back.`, 'backlog-sort', { speak: false });
+    } catch (err) {
+      logger.error('Daily Backlog sort failed', err);
+    }
+  }
+
+  /** One short reminder per card with a time, up to 15 minutes before it. Public for tests. */
+  async remindTimedCards(now = new Date()): Promise<void> {
+    try {
+      if (!this.settings.timedReminders || (await this.isPaused())) return;
+      const board = this.readBoard();
+      if (!board) return;
+      const sent = asArray(parseJson((await this.store.getSessionState('due_reminders')) ?? '[]')).filter((k): k is string => typeof k === 'string');
+      const due = dueReminders(board, now).filter(r => !sent.includes(r.key));
+      if (!due.length) return;
+      await this.store.setSessionState('due_reminders', JSON.stringify([...sent, ...due.map(r => r.key)].slice(-50)));
+      for (const r of due) await this.notify(r.text, `due-reminder:${r.key}`);
+    } catch (err) {
+      logger.error('Timed card reminder failed', err);
+    }
+  }
+
+  /**
+   * With the setting on: when To Do and Doing are both empty, the top Backlog card
+   * moves to To Do. At most once a day, so clearing To Do on purpose is not undone
+   * twice. Public for tests.
+   */
+  async fillToDo(now = new Date()): Promise<void> {
+    try {
+      if (!this.settings.fillToDo || this.isQuietHours(now) || (await this.isPaused())) return;
+      const board = this.readBoard();
+      if (!board?.columns['To Do'] || board.columns['To Do'].length || (board.columns['Doing'] || []).length) return;
+      const day = localDate(now);
+      if ((await this.store.getSessionState('todo_fill')) === day) return;
+      const vault = (await this.getContext()).vault;
+      const open = vault.backlogTasks.filter(t => !t.completed);
+      if (!open.length) return;
+      // Highest score; among equals, the card nearest the top of the column.
+      const top = open.map(task => scorePriority(task, this.config.goals, vault)).reduce((best, s) => (s.score > best.score ? s : best));
+      if (!(await mutateKanban(this.vaultOps, this.vaultPath, [{ type: 'move', task: top.task.text, fromColumn: 'Backlog', toColumn: 'To Do' }]))) return;
+      await this.store.setSessionState('todo_fill', day);
+      await appendAgentLog(this.vaultOps, day, 'move', `${top.task.text}: Backlog to To Do (To Do was empty)`);
+      const why = top.reasons.length ? ` (${top.reasons[0].toLowerCase()})` : '';
+      await this.notify(`To Do was empty, so I moved "${top.task.text}" up from Backlog${why}.`, 'todo-fill', { changes: [{ kind: 'updated', path: getLayout().boardPath }] });
+    } catch (err) {
+      logger.error('Filling To Do failed', err);
+    }
+  }
+
   private startKanbanPoll(): void {
     const board = this.readBoard();
     const initial = (board?.columns['Doing'] || []).map(t => t.rawLine || t.text);
     void this.store.setSessionState('kanban_doing_snapshot', JSON.stringify(initial));
     this.kanbanTimer = window.setInterval(() => {
       void this.resetDailyIfNewDay();
-      void this.pollKanban();
+      void this.pollKanban().then(() => this.fillToDo());
+      void this.remindTimedCards();
       void this.checkDrift();
     }, 2 * 60 * 1000);
   }

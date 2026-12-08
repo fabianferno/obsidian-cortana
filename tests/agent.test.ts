@@ -321,7 +321,7 @@ describe('Agent', () => {
 
     expect((await agent.handleUserMessage('/undoboard')).text).toMatch(/back to how it was/);
     expect(readFileSync(file, 'utf-8')).toBe(before);
-    expect((await agent.handleUserMessage('/undoboard')).text).toMatch(/no board repair to undo/);
+    expect((await agent.handleUserMessage('/undoboard')).text).toMatch(/no board repair or sort to undo/);
   });
 
   it('handles every command in the / menu itself, never passing it to the engine', async () => {
@@ -484,6 +484,38 @@ describe('executeVaultActions', () => {
     const agent = new Agent(vault, store, () => new FakeEngine('', () => ''), SETTINGS, () => undefined);
     await agent.start(); // creates the agent files
     agent.stop();
+  });
+
+  it('sorts a column by priority, says the new top, and /undoboard reverts', async () => {
+    const file = join(vault, 'Kanban.md');
+    const board = ['## Backlog', '- [ ] Tidy desk ^ccc333', '- [ ] File taxes @{2020-01-01} ^ddd444', '', '## To Do', '- [ ] Write intro ^aaa111', '', '## Done', ''].join('\n');
+    writeFileSync(file, board, 'utf-8');
+    const out = await executeVaultActions(vault, fsVaultOps(vault), store, [{ type: 'sort_column', column: 'Backlog' }]);
+    expect(out).toEqual([{ text: 'Sorted Backlog by priority. Top: "File taxes", "Tidy desk". Say /undoboard to put it back.', ok: true, always: true }]);
+    expect(readFileSync(file, 'utf-8')).toContain('## Backlog\n- [ ] File taxes @{2020-01-01} ^ddd444\n- [ ] Tidy desk ^ccc333');
+
+    const again = await executeVaultActions(vault, fsVaultOps(vault), store, [{ type: 'sort_column', column: 'Backlog' }]);
+    expect(again[0].text).toMatch(/already in priority order/);
+    const nothing = await executeVaultActions(vault, fsVaultOps(vault), store, [{ type: 'sort_column', column: 'To Do' }, { type: 'sort_column', column: 'Nope' }]);
+    expect(nothing.map(r => r.ok)).toEqual([false, false]);
+
+    const agent = new Agent(vault, store, () => new FakeEngine('', () => ''), SETTINGS, () => undefined);
+    expect((await agent.handleUserMessage('/undoboard')).text).toMatch(/back to how it was/);
+    expect(readFileSync(file, 'utf-8')).toBe(board);
+  });
+
+  it('removes a card after a yes, keeps Daily cards, and /undoboard puts it back', async () => {
+    const file = join(vault, 'Kanban.md');
+    const board = ['## Daily', '- [ ] Gym ^h1', '', '## Backlog', '- [ ] Old idea @{2020-01-01} ^ccc333', '- [ ] Keep me ^ddd444', '', '## Done', ''].join('\n');
+    writeFileSync(file, board, 'utf-8');
+    const out = await executeVaultActions(vault, fsVaultOps(vault), store, [
+      { type: 'remove_task', task: 'Old idea' },
+      { type: 'remove_task', task: 'Gym' },
+      { type: 'remove_task', task: 'Nope' },
+    ]);
+    expect(out.map(r => r.ok)).toEqual([false, false]);
+    expect(out[0].text).toMatch(/Daily card/);
+    expect(readFileSync(file, 'utf-8')).toBe(board.replace('- [ ] Old idea @{2020-01-01} ^ccc333\n', ''));
   });
 
   it('reschedules a card by title and confirms', async () => {
@@ -660,10 +692,80 @@ describe('Daily reset', () => {
     const prompt = engines.flatMap(e => e.prompts).join('\n');
     expect(prompt).toContain('- Daily habits: done today: none; still open: Read, Gym; missed yesterday: Gym');
   });
+  it('reminds once before a timed card, fills an empty To Do once a day, and builds the weekly extras', async () => {
+    const vault = makeVault();
+    setVaultPath(vault);
+    setLayout({});
+    const file = join(vault, 'Kanban.md');
+    const noon = new Date(2026, 11, 9, 12, 0);
+    const board = ['## Backlog', '- [ ] Tidy desk ^ccc333', '- [ ] Call the bank @{2026-12-09} @@{12:10} ^ddd444', '', '## To Do', '', '## Doing', '', '## Done', ''].join('\n');
+    writeFileSync(file, board);
+    const store = new Store();
+    const delivered: AgentMessage[] = [];
+    const settings = { ...SETTINGS, timedReminders: true, fillToDo: true, weeklyReview: true };
+    const agent = new Agent(vault, store, (sys) => new FakeEngine(sys, () => 'Ok.'), settings, (m) => delivered.push(m));
+    await agent.start();
+    onTestFinished(() => agent.stop());
+    delivered.length = 0;
+
+    await agent.remindTimedCards(noon);
+    await agent.remindTimedCards(new Date(2026, 11, 9, 12, 2));
+    expect(delivered.map(m => m.text)).toEqual(['"Call the bank" is at 12:10, in 10 minutes.']);
+
+    await agent.fillToDo(noon);
+    await agent.fillToDo(noon);
+    expect(readFileSync(file, 'utf-8')).toContain('## To Do\n\n- [ ] Call the bank @{2026-12-09} @@{12:10} ^ddd444\n## Doing');
+    expect(delivered).toHaveLength(2);
+    expect(delivered[1].text).toMatch(/^To Do was empty, so I moved "Call the bank" up from Backlog/);
+    expect(readFileSync(join(vault, 'agent', 'log.md'), 'utf-8')).toContain('move | Call the bank: Backlog to To Do');
+
+    // The weekly Backlog review: once a week, in a morning with nothing overdue.
+    writeFileSync(file, ['## Backlog', '- [ ] Tidy desk ^ccc333', '', '## To Do', '- [ ] Write intro ^aaa111', '', '## Done', ''].join('\n'));
+    expect(await agent.weeklyExtras('morning_checkpoint', noon)).toEqual({}); // nothing has sat long enough yet
+    const snap = store.snapshot();
+    snap.taskFirstSeen['ccc333:Backlog'] = '2026-01-01';
+    const store2 = new Store(snap);
+    const agent2 = new Agent(vault, store2, (sys) => new FakeEngine(sys, () => 'Ok.'), settings, () => undefined);
+    const extras = await agent2.weeklyExtras('morning_checkpoint', noon);
+    expect(extras.backlogReview?.map(c => c.text)).toEqual(['Tidy desk']);
+    expect(await agent2.weeklyExtras('morning_checkpoint', noon)).toEqual({});
+    expect(await agent2.weeklyExtras('evening_checkpoint', noon)).toEqual({}); // a Wednesday
+    expect((await agent2.weeklyExtras('evening_checkpoint', new Date(2026, 11, 13, 20, 0))).weekly?.finished).toEqual([]);
+  });
+
+  it('sorts the Backlog once a day when the setting is on, says so, and logs it', async () => {
+    const vault = makeVault();
+    setVaultPath(vault);
+    setLayout({});
+    const file = join(vault, 'Kanban.md');
+    const board = ['## Backlog', '- [ ] Tidy desk ^ccc333', '- [ ] File taxes @{2020-01-01} ^ddd444', '', '## Done', ''].join('\n');
+    writeFileSync(file, board);
+    const store = new Store();
+    const delivered: AgentMessage[] = [];
+    const agent = new Agent(vault, store, (sys) => new FakeEngine(sys, () => 'Ok.'), { ...SETTINGS, sortBacklog: true }, (m) => delivered.push(m));
+    await agent.start();
+    onTestFinished(() => agent.stop());
+    delivered.length = 0;
+    writeFileSync(file, board);
+    await store.setSessionState('daily_reset', '2026-11-19');
+
+    await agent.resetDailyIfNewDay(new Date(2026, 10, 20, 9, 0));
+    expect(readFileSync(file, 'utf-8')).toContain('## Backlog\n- [ ] File taxes @{2020-01-01} ^ddd444\n- [ ] Tidy desk ^ccc333');
+    expect(delivered).toEqual([{ text: 'I put your Backlog in priority order. Top: "File taxes", "Tidy desk". Say /undoboard to put it back.', source: 'backlog-sort', speak: false }]);
+    expect(readFileSync(join(vault, 'agent', 'log.md'), 'utf-8')).toContain('## [2026-11-20] sort | Backlog by priority');
+
+    // Same day, and a day with nothing to move: no second message.
+    await agent.resetDailyIfNewDay(new Date(2026, 10, 20, 15, 0));
+    await agent.resetDailyIfNewDay(new Date(2026, 10, 21, 9, 0));
+    expect(delivered).toHaveLength(1);
+    expect((await agent.handleUserMessage('/undoboard')).text).toMatch(/back to how it was/);
+    expect(readFileSync(file, 'utf-8')).toBe(board);
+  });
 });
 
+/** The Daily day (it turns at 4am), offset by whole days. */
 function localDateOf(offsetDays: number): string {
-  const d = new Date();
+  const d = new Date(Date.now() - 4 * 3600 * 1000);
   d.setDate(d.getDate() + offsetDays);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

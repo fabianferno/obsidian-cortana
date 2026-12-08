@@ -2,6 +2,49 @@
 
 Open threads to pick up later. Newest first.
 
+## More things done unasked (built 2026-12-09, released in 0.5.0)
+
+The user asked what else Cortana could do proactively and said to build all six ideas.
+
+- Overdue cards: the morning check-in names up to three and asks "today, a new date, or drop
+  it?". Acts only on the answer. New `remove_task` action for a drop (never a Daily card,
+  `/undoboard` restores it, not offered over MCP).
+- Weekly Backlog review: once a week, on the first morning with nothing overdue, the three
+  cards longest in Backlog (14+ days) get "do, date or delete?". Age is tracked from the day
+  this ships, so the first review comes two weeks later. Age does not raise a card's score:
+  old is not the same as important, and it would undo the sort's "ties keep your order".
+- Timed cards: one reminder up to 15 minutes before a card with a time today, also in quiet
+  hours, since the user set the time. Setting "Remind before timed cards", on.
+- Fill To Do: when To Do and Doing are both empty the top Backlog card moves up, once a day.
+  Setting "Fill To Do when it is empty", off by default because it moves a card without a yes.
+- Goals with no card and the weekly review are one thing: on Sunday the evening check-in
+  becomes the review (finished cards, estimates against actual, habits missed from a new
+  14-day history of Daily resets, goals no card matches). Setting "Weekly review", on. A
+  Sunday evening missed with Obsidian closed is not caught up later.
+- Fixed on the way: goals were only read from "- [ ]" lines, but the goals.md template uses
+  plain bullets, so goal alignment (25 of the score) never fired for a default setup. Now any
+  bullet outside Anti-goals counts, ticked goals are skipped, and filler words ("this",
+  "with", "week") no longer tie a card to a goal.
+
+Not done: a "Today" list in the panel, catching up a missed weekly review, "put X on top".
+
+## Sort a column by priority (built 2026-12-09, released in 0.5.0)
+
+The user asked for the Backlog to be prioritised and rearranged on the board itself, not only
+in what Cortana suggests. New `sort_column` action: on request ("prioritise my backlog") the
+plugin reorders that column by the same priority score, highest first, and says the new top
+three. Lines move whole, ties keep the user's order, and `/undoboard` reverts it.
+Changed the same day after the user asked "shouldn't it do it proactively?": it also runs
+once a day at the 4am day turn (or the first open after it), setting "Keep the Backlog in
+priority order", on by default. It is safe to do unasked because ties keep the user's order:
+only cards with a due date, a goal word or a link to the current focus rise. When the order
+changed it shows one unspoken line with the new top three, logs to `log.md`, and
+`/undoboard` reverts. The plugin does the ordering, not the engine, since the engine only
+sees the top five scores and a long Backlog would not fit in a reply.
+Not done: "put X on top" by voice, and exposing the sort to outside AIs over MCP.
+Limit: the score is only due date, goal words, current focus and revenue words, so cards
+with none of those stay where they were.
+
 ## Backlog cards in the priority ranking (decided 2026-12-08)
 
 The user keeps most tasks in Backlog, so "what should I work on" and the morning top 3 never

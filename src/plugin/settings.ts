@@ -279,6 +279,10 @@ export class CortanaSettingTab extends PluginSettingTab {
       })),
       this.toggle('Greet when Obsidian opens', 'A short snapshot when you open Obsidian (at most every 3 hours).', 'greetOnOpen', { restartAgent: true }),
       this.toggle('Nudges between check-ins', 'Short adaptive nudges. Quiet hours and the pulse interval come from user.md.', 'pulses', { restartAgent: true }),
+      this.toggle('Keep the Backlog in priority order', 'Once a day the agent moves Backlog cards with a due date, a goal or a link to your current focus to the top. The rest keep your order. It says when it did, and /undoboard puts it back.', 'sortBacklog', { restartAgent: true }),
+      this.toggle('Weekly review', 'On Sunday the evening check-in becomes a review of the week: what got done, estimates against actual time, habits missed and goals with no card. Once a week the morning check-in also asks about the three cards that have sat longest in Backlog.', 'weeklyReview', { restartAgent: true }),
+      this.toggle('Remind before timed cards', 'A short reminder up to 15 minutes before a card that has a time today.', 'timedReminders', { restartAgent: true }),
+      this.toggle('Fill To Do when it is empty', 'Off by default. When To Do and Doing are both empty, the top Backlog card moves to To Do, at most once a day. It says which card it moved.', 'fillToDo', { restartAgent: true }),
     ];
 
     const secondBrain: Row[] = [

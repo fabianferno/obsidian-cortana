@@ -177,6 +177,8 @@ export type VaultAction =
   | { type: 'reschedule_task'; task: string; newDate: string }
   | { type: 'edit_task'; task: string; text: string }
   | { type: 'repair_board'; content: string }
+  | { type: 'sort_column'; column: string }
+  | { type: 'remove_task'; task: string }
   | { type: 'create_board' }
   | { type: 'set_estimate'; minutes: number; task?: string }
   | { type: 'propose_config_edit'; file: ConfigFile; section: string;

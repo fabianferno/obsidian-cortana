@@ -1,7 +1,7 @@
 // vault/writer.ts
 
 import { existsSync, readFileSync } from 'fs';
-import type { KanbanMutation } from '../config/types.js';
+import type { KanbanMutation, Task } from '../config/types.js';
 import { applyConfigEdit } from '../config/editor.js';
 import { parseInboxKanban } from './parser.js';
 import { mintCardId } from './card-id.js';
@@ -249,6 +249,79 @@ export async function clearColumns(ops: VaultOps, vaultPath: string, columns: st
     return removed > 0 ? kept.join('\n') : content;
   });
   return removed;
+}
+
+/**
+ * Deletes the one card with this title, wherever it is. Daily cards are left
+ * alone. Returns the board before and after (for /undoboard), or null when no
+ * card matched.
+ */
+export async function removeCard(ops: VaultOps, vaultPath: string, title: string): Promise<{ before: string; after: string } | null> {
+  let result: { before: string; after: string } | null = null;
+  await processBoard(ops, vaultPath, content => {
+    const column = findTaskColumn(content, title);
+    if (!column || isDailyColumn(column)) return content;
+    const after = removeTask(content, title, column).content;
+    result = { before: content, after };
+    return after;
+  });
+  return result;
+}
+
+export interface SortResult {
+  /** False when the board has no such column. */
+  found: boolean;
+  /** Card titles in the new order. */
+  order: string[];
+  /** The board before and after, for /undoboard. Equal when nothing moved. */
+  before: string;
+  after: string;
+}
+
+/**
+ * Reorders the cards of one column, highest `score` first. Each card's line moves
+ * verbatim (id, date, pause note), with any indented lines under it. Cards with the
+ * same score keep the order the user gave them, and no other line changes place.
+ */
+export async function sortColumn(ops: VaultOps, vaultPath: string, column: string, score: (task: Task) => number): Promise<SortResult> {
+  const result: SortResult = { found: false, order: [], before: '', after: '' };
+  await processBoard(ops, vaultPath, content => {
+    const sorted = sortColumnContent(content, column, score);
+    Object.assign(result, sorted, { before: content, after: sorted.content });
+    return sorted.content;
+  });
+  return result;
+}
+
+function sortColumnContent(content: string, column: string, score: (task: Task) => number): { content: string; found: boolean; order: string[] } {
+  const lines = content.split('\n');
+  const start = lines.findIndex(l => l.trim() === `## ${column}`);
+  if (start === -1) return { content, found: false, order: [] };
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^## |^%% kanban:settings/.test(lines[i].trim())) { end = i; break; }
+  }
+
+  interface Block { lines: string[]; task: Task }
+  const segments: (string | Block)[] = [];
+  for (const line of lines.slice(start + 1, end)) {
+    const last = segments[segments.length - 1];
+    const task = /^\s*-\s*\[[ xX]\]\s+/.test(line) ? parseInboxKanban(`## ${column}\n${line.trim()}`).columns[column][0] : undefined;
+    if (task) segments.push({ lines: [line], task });
+    else if (typeof last === 'object' && /^\s+\S/.test(line)) last.lines.push(line);
+    else segments.push(line);
+  }
+
+  const blocks = segments.filter((s): s is Block => typeof s === 'object');
+  const scores = new Map(blocks.map(b => [b, score(b.task)]));
+  const sorted = [...blocks].sort((a, b) => scores.get(b)! - scores.get(a)!);
+  let next = 0;
+  const body = segments.flatMap(s => (typeof s === 'object' ? sorted[next++].lines : [s]));
+  return {
+    content: [...lines.slice(0, start + 1), ...body, ...lines.slice(end)].join('\n'),
+    found: true,
+    order: sorted.map(b => b.task.text),
+  };
 }
 
 /** The column a checklist card with this body currently sits in, or null. */

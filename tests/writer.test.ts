@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { mutateKanban, ensureCardIds, updateCardDeadlineById, updateCardDeadlineByTitle, deleteCardById, autoMoveCompletedToDone, clearColumns, countColumnCards, editCardText, findDailyCard, resetDailyColumn } from '../src/vault/writer.js';
+import { mutateKanban, ensureCardIds, updateCardDeadlineById, updateCardDeadlineByTitle, deleteCardById, autoMoveCompletedToDone, clearColumns, countColumnCards, editCardText, findDailyCard, resetDailyColumn, sortColumn } from '../src/vault/writer.js';
 import { parseInboxKanban } from '../src/vault/parser.js';
 import { fsVaultOps } from '../src/vault/ops.js';
 
@@ -450,5 +450,47 @@ describe('the Daily column', () => {
     expect(await resetDailyColumn(ops, vault)).toEqual({ done: ['Read for 30 minutes'], missed: ['Learn Russian'] });
     expect(read(vault)).toBe(body.replace('- [x] Read for 30 minutes', '- [ ] Read for 30 minutes'));
     expect(await resetDailyColumn(ops, vault)).toEqual({ done: [], missed: ['Read for 30 minutes', 'Learn Russian'] });
+  });
+});
+
+describe('sortColumn', () => {
+  const BOARD = [
+    '---', '', 'kanban-plugin: board', '', '---', '',
+    '## Backlog', '',
+    '- [ ] Low ^aaa111',
+    '- [ ] Mid [[Note]] @{2026-12-20} ^bbb222',
+    '\tmore about mid',
+    '- [ ] Also low ^ccc333',
+    '- [ ] High ^ddd444',
+    '', '',
+    '## To Do', '',
+    '- [ ] High elsewhere ^eee555',
+    '', '',
+    '%% kanban:settings', '```', '{"kanban-plugin":"board"}', '```', '%%', '',
+  ].join('\n');
+  const score = (t: { text: string }) => (t.text.startsWith('High') ? 2 : t.text.startsWith('Mid') ? 1 : 0);
+
+  it('puts the highest score first, moves lines whole and keeps ties in the user\'s order', async () => {
+    const vault = makeVault(BOARD);
+    const res = await sortColumn(fsVaultOps(vault), vault, 'Backlog', score);
+    expect(res.order).toEqual(['High', 'Mid Note', 'Low', 'Also low']);
+    expect(res.before).toBe(BOARD);
+    const after = readFileSync(inboxPath(vault), 'utf-8');
+    expect(after).toBe(res.after);
+    expect(after).toBe(BOARD.replace(
+      ['- [ ] Low ^aaa111', '- [ ] Mid [[Note]] @{2026-12-20} ^bbb222', '\tmore about mid', '- [ ] Also low ^ccc333', '- [ ] High ^ddd444'].join('\n'),
+      ['- [ ] High ^ddd444', '- [ ] Mid [[Note]] @{2026-12-20} ^bbb222', '\tmore about mid', '- [ ] Low ^aaa111', '- [ ] Also low ^ccc333'].join('\n'),
+    ));
+  });
+
+  it('sorts a last column without touching the settings block, and reports a missing column', async () => {
+    const vault = makeVault(BOARD.replace('- [ ] High elsewhere ^eee555', '- [ ] Low two ^eee555\n- [ ] High two ^fff666'));
+    const res = await sortColumn(fsVaultOps(vault), vault, 'To Do', score);
+    expect(res.order).toEqual(['High two', 'Low two']);
+    expect(res.after).toContain('- [ ] High two ^fff666\n- [ ] Low two ^eee555\n\n\n%% kanban:settings\n```\n{"kanban-plugin":"board"}');
+
+    const none = await sortColumn(fsVaultOps(vault), vault, 'Nope', score);
+    expect(none.found).toBe(false);
+    expect(none.after).toBe(none.before);
   });
 });

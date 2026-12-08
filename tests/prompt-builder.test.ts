@@ -92,3 +92,22 @@ describe('buildTurn on screen section', () => {
     expect(buildTurn('reply', config, context(vault), [], { workspace: null })).not.toContain('# On screen');
   });
 });
+
+describe('buildTurn weekly blocks', () => {
+  it('adds the weekly review to the evening check-in and the Backlog review to the morning one', () => {
+    const evening = buildTurn('evening_checkpoint', config, context(vault), [], {
+      weekly: { finished: ['Write intro'], sessions: [{ task: 'Write intro', estimated: 30, actual: 55 }], habitsMissed: [{ habit: 'Gym', days: 2 }], habitDays: 5, goalsWithoutCards: ['Learn to sail'] },
+    });
+    expect(evening).toContain('# Weekly review');
+    expect(evening).toContain('- Finished this week: Write intro');
+    expect(evening).toContain('- Focus sessions (estimated -> actual): Write intro (30min -> 55min)');
+    expect(evening).toContain('- Habits missed (of 5 recorded days): Gym 2');
+    expect(evening).toContain('- Goals with no card on the board: Learn to sail');
+
+    const morning = buildTurn('morning_checkpoint', config, context(vault), [], { backlogReview: [{ text: 'Tidy desk', days: 40 }] });
+    expect(morning).toContain('# Backlog review (once a week)');
+    expect(morning).toContain('- Tidy desk (40 days in Backlog)');
+    expect(morning).toContain('today, a new date, or drop it?');
+    expect(buildTurn('morning_checkpoint', config, context(vault), [])).not.toContain('# Backlog review');
+  });
+});
