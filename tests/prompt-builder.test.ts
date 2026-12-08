@@ -3,7 +3,7 @@ import { buildTurn } from '../src/brain/prompt-builder.js';
 import type { AgentConfig, ContextData, VaultStateContext } from '../src/config/types.js';
 
 const vault: VaultStateContext = {
-  backlogCount: 0, todoCount: 0, todoTasks: [], doingCount: 0, doingTasks: [],
+  backlogCount: 0, backlogTasks: [], todoCount: 0, todoTasks: [], doingCount: 0, doingTasks: [],
   doneToday: [], overdueTasks: [], dueSoon: [], stuckTasks: [],
   currentStreak: { workout: 0 }, wipWarning: false, peopleNotes: [],
 };
@@ -29,6 +29,20 @@ describe('buildTurn board section', () => {
     expect(text).toContain('no board file at "Kanban.md"');
     expect(text).toContain('create_board');
     expect(text).not.toContain('- To Do: 0 (empty)');
+  });
+});
+
+describe('buildTurn priority scores', () => {
+  it('ranks Backlog cards with the rest and labels their column', () => {
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const parked = { text: 'File taxes', completed: false, column: 'Backlog', dueDate: yesterday, wikilinks: [], urls: [] };
+    const todo = { text: 'Tidy desk', completed: false, column: 'To Do', wikilinks: [], urls: [] };
+    const text = buildTurn('reply', config, context({
+      ...vault, backlogCount: 1, backlogTasks: [parked], todoCount: 1, todoTasks: [todo], overdueTasks: [parked],
+    }), []);
+    expect(text).toMatch(/1\. \[\d+pts\] File taxes \[Backlog\]/);
+    expect(text).toContain('Tidy desk [To Do]');
+    expect(text).toContain(`File taxes (due ${yesterday}, in Backlog)`);
   });
 });
 

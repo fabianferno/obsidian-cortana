@@ -53,10 +53,11 @@ export async function getVaultState(
     }
   }
 
-  // Compute overdue and due-soon
-  const overdueTasks = [...todo, ...doing].filter(t => t.dueDate && t.dueDate < today);
+  // Compute overdue and due-soon. Backlog counts: a dated card there still needs doing.
+  const open = [...backlog, ...todo, ...doing];
+  const overdueTasks = open.filter(t => t.dueDate && t.dueDate < today);
   const threeDaysFromNow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const dueSoon = [...todo, ...doing].filter(
+  const dueSoon = open.filter(
     t => t.dueDate && t.dueDate >= today && t.dueDate <= threeDaysFromNow,
   );
 
@@ -91,6 +92,7 @@ export async function getVaultState(
 
   return {
     backlogCount: backlog.length,
+    backlogTasks: backlog,
     todoCount: todo.length,
     todoTasks: todo,
     doingCount: doing.length,

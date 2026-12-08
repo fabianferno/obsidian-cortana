@@ -2,6 +2,14 @@
 
 Open threads to pick up later. Newest first.
 
+## Backlog cards in the priority ranking (decided 2026-12-08)
+
+The user keeps most tasks in Backlog, so "what should I work on" and the morning top 3 never
+saw them: only To Do and Doing were scored. Now Backlog cards are scored too, each line shows
+its column, and dated Backlog cards count as overdue / due soon. A Backlog pick comes with an
+offer to move it to To Do (moved only after a yes). Not done: staleness for Backlog cards
+(sitting there is normal) and a visible "Today" list in the panel.
+
 ## Daily column: tick in place, reset each morning (decided 2026-11-21)
 
 The user's board has a `Daily` column of habits. The done-sweep moved ticked cards from every

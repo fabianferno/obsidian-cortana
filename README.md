@@ -159,7 +159,7 @@ emoji with me".
 
 | When | What |
 | --- | --- |
-| Morning (08:00) | Top priorities for the day, parked tasks, and what the note pass moved. |
+| Morning (08:00) | Top priorities for the day (ranked across Backlog, To Do and Doing; a Backlog pick comes with an offer to move it to To Do), parked tasks, and what the note pass moved. |
 | Midday (13:00) | Progress check on the morning plan. |
 | Evening (20:00) | What got done, one question about the day. |
 | In between | Short adaptive nudges. More often with deadlines, less when you are busy or ignoring them. |

@@ -300,12 +300,12 @@ ${v.boardMissing ? boardMissingNote(v.boardMissing) : `- Columns: ${opts.columns
 - To Do: ${v.todoCount} (${list(v.todoTasks)})${v.todoCount > 5 ? ' OVER SOFT LIMIT' : ''}
 - Doing: ${v.doingCount} (${list(v.doingTasks)})
 - Done today: ${v.doneToday.map(t => t.text).join(', ') || 'nothing yet'}${formatDaily(v)}
-- Overdue: ${v.overdueTasks.map(t => `${t.text} (due ${t.dueDate})`).join(', ') || 'none'}
-- Due in 3 days: ${v.dueSoon.map(t => `${t.text} (due ${t.dueDate})`).join(', ') || 'none'}
+- Overdue: ${v.overdueTasks.map(t => `${t.text} (due ${t.dueDate}${t.column === 'Backlog' ? ', in Backlog' : ''})`).join(', ') || 'none'}
+- Due in 3 days: ${v.dueSoon.map(t => `${t.text} (due ${t.dueDate}${t.column === 'Backlog' ? ', in Backlog' : ''})`).join(', ') || 'none'}
 - Stuck in Doing 3+ days: ${v.stuckTasks.map(t => `${t.text} (${t.daysInCurrentColumn}d)`).join(', ') || 'none'}`}
 - Workout streak: ${v.currentStreak.workout}d
 
-# Priority scores (use these for opinionated recommendations)
+# Priority scores (use these for opinionated recommendations; a top card still in Backlog means: suggest moving it to To Do)
 ${formatPriorityScores(context, config)}
 ${buildFocusSessionContext(opts.activeSessions, opts.completedToday)}${opts.secondBrain ? formatSecondBrain(opts.secondBrain) : ''}
 # Signals
@@ -367,9 +367,9 @@ export function getCheckinInstructions(type: CheckinType): string {
     case 'pulse':
       return 'Generate a 1-2 sentence pulse. Quick, specific, actionable. Yes/no reply path.';
     case 'morning_checkpoint':
-      return 'Generate a morning briefing. Tell the user their top 3 priorities with brief reasoning. Include calendar context if known. Include one non-work habit. Max 8 sentences. If any tasks were parked yesterday, mention them first and ask if the user wants to pick them back up or drop them.';
+      return 'Generate a morning briefing. Tell the user their top 3 priorities with brief reasoning (from the priority scores; if one is still in Backlog, offer to move it to To Do, and only after a yes emit move_task). Include calendar context if known. Include one non-work habit. Max 8 sentences. If any tasks were parked yesterday, mention them first and ask if the user wants to pick them back up or drop them.';
     case 'midday_checkpoint':
-      return 'Check progress on the morning plan. Ask about specific tasks by name. Reprioritize if signals suggest drift. Max 5 sentences. If the user has an active focus session, reference it by name and ask if they\'re on track. If idle, suggest top priority from To Do.';
+      return 'Check progress on the morning plan. Ask about specific tasks by name. Reprioritize if signals suggest drift. Max 5 sentences. If the user has an active focus session, reference it by name and ask if they\'re on track. If idle, suggest the top priority from the priority scores.';
     case 'evening_checkpoint':
       return 'Wind down the day in 3-4 sentences max. Acknowledge what got done. Then ask ONE question about the day\'s work: a task that stalled, a habit, or what tomorrow needs. Just one. Let the conversation unfold naturally from there. For each completed focus session today, briefly note estimated vs actual time if relevant.';
     case 'startup':
@@ -380,7 +380,7 @@ export function getCheckinInstructions(type: CheckinType): string {
       return `Respond DIRECTLY to the user's LATEST message. Rules:
 - Answer the question actually asked. Do not pivot to a different topic.
 - TIME OVERRIDE: For any time/date question, report EXACTLY the time in "Now:" in the [Context] block. Never infer the time from earlier messages.
-- TASK LIST OVERRIDE: Any question about the user's tasks, workload, list, plate, agenda, or what they have to do (e.g. "whats on my plate", "what do I have", "what's my list", "what are my todos", "what should I work on"). DO NOT dump the full task list. Pick their single top priority from To Do/Doing (using goal alignment, deadlines, stuck tasks) and tell them what to do next. One task. Be opinionated.
+- TASK LIST OVERRIDE: Any question about the user's tasks, workload, list, plate, agenda, or what they have to do (e.g. "whats on my plate", "what do I have", "what's my list", "what are my todos", "what should I work on"). DO NOT dump the full task list. Pick their single top priority from the priority scores (any column, Backlog included; using goal alignment, deadlines, stuck tasks) and tell them what to do next. If it is in Backlog, say so and offer to move it to To Do. One task. Be opinionated.
 - ONE NUDGE RULE: After acknowledging the user's message, end with exactly ONE question or nudge. Never combine a task nudge + habit nudge + offer to help in the same message. Pick the most important thing and ask only that. Let the conversation breathe. The next nudge comes after they reply.
 - FOLLOW-UP RULE: When the user shares something experiential, ask a genuine follow-up question (e.g. "What was the best part?", "How'd that go?"). Only if they shared something worth engaging with, otherwise stay on task.
 - If the user says something short (hey, you there, etc.), respond briefly and naturally. No context dump.
@@ -409,15 +409,16 @@ function formatCalendar(cal: ContextData['calendar']): string {
 }
 
 function formatPriorityScores(context: ContextData, config: AgentConfig): string {
-  const allTasks = [...context.vault.todoTasks, ...context.vault.doingTasks];
+  const v = context.vault;
+  const allTasks = [...(v.backlogTasks ?? []), ...v.todoTasks, ...v.doingTasks];
   if (allTasks.length === 0) return '(no tasks to score)';
 
   const scored = allTasks
-    .map(t => scorePriority(t, config.goals, context.vault))
+    .map(t => scorePriority(t, config.goals, v))
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
 
   return scored.map((s, i) =>
-    `${i + 1}. [${s.score}pts] ${s.task.text}${s.reasons.length > 0 ? ` (${s.reasons.join(', ')})` : ''}`
+    `${i + 1}. [${s.score}pts] ${s.task.text} [${s.task.column}]${s.reasons.length > 0 ? ` (${s.reasons.join(', ')})` : ''}`
   ).join('\n');
 }

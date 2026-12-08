@@ -114,6 +114,8 @@ export interface LocationContext {
 
 export interface VaultStateContext {
   backlogCount: number;
+  /** Ranked with To Do and Doing, so a card parked in Backlog can still come up. */
+  backlogTasks: Task[];
   todoCount: number;
   todoTasks: Task[];
   doingCount: number;
