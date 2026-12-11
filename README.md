@@ -84,16 +84,9 @@ with permission rules, not just instructions.
 
 ## Install
 
-Cortana is not in the community plugin list yet. Until it is, install it one of these
-ways:
-
-**With BRAT (gets updates automatically)**
-
-1. Install and enable [BRAT](https://github.com/TfTHacker/obsidian42-brat) from Settings,
-   Community plugins.
-2. Run the command **BRAT: Add a beta plugin for testing** and paste
-   `fabianferno/obsidian-cortana`.
-3. Enable **Cortana** in Settings, Community plugins.
+In Obsidian, open **Settings, Community plugins, Browse**, search for **Cortana**, then
+install and enable it. Or open its page in the
+[community directory](https://community.obsidian.md/plugins/cortana).
 
 **By hand**
 

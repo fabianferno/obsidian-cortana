@@ -4,11 +4,15 @@
 # web build), so their native installs are skipped.
 allowBuilds:
   esbuild: true
-  onnxruntime-node: false
   protobufjs: false
   sharp: false
 
-# sharp is an image library in transformers.js's Node build. The plugin bundles the web
-# build and never loads it, so drop it rather than carry its libvips advisories.
+# sharp (images) and onnxruntime-node (the native ONNX runtime) belong to transformers.js's
+# Node build. The plugin bundles the web build and never loads them, so drop them rather
+# than carry their advisories (libvips; tar, through onnxruntime-node's installer).
 overrides:
   sharp: '-'
+  onnxruntime-node: '-'
+  # onnxruntime-node used to bring in onnxruntime-common 1.21.0, and the bundled web runtime
+  # has always run on that copy. Pin it so dropping the Node build leaves main.js unchanged.
+  onnxruntime-common: 1.21.0

@@ -298,7 +298,13 @@ Still open:
   - Done 2026-12-11: screenshot of the panel near the top (`docs/images/panel.png`), taken
     from a real run in a separate Obsidian instance on a demo vault, never the user's vault.
   - Done 2026-11-20: Credits section (transformers.js Apache-2.0, ONNX Runtime MIT, Whisper MIT).
-  - Update the install section once the plugin is listed.
+  - Done 2026-12-11: install section points at the directory. Cortana was already listed
+    (community.obsidian.md/plugins/cortana, owned by the user's account) when we went to
+    submit it. The directory's automated review of 0.5.0: releases, network and build
+    verification pass; warnings for fs and child_process (inherent: it drives a CLI and keeps
+    state in ~/.obsidian-cortana), a clipboard note (MCP "Copy setup"), the deprecated
+    display() (kept on purpose for Obsidian < 1.13, see Declarative settings), and a tar
+    advisory, fixed by dropping onnxruntime-node (never bundled; main.js unchanged).
 - **Manifest:** done 2026-11-20, `authorUrl` added. Add `fundingUrl` only if taking donations.
 - **Submission notes:** done 2026-11-20, `docs/submission-notes.md` (ONNX download, local
   MCP server, CLI, files outside the vault). Paste from it when submitting.
