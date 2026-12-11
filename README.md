@@ -104,9 +104,12 @@ install and enable it. Or open its page in the
    for example the output of `which claude` in a terminal.
 2. Set your **Vault layout**: where your kanban board is, your quick-capture folder, the folder
    finished notes move to, and your daily notes. The defaults are `Kanban.md`, `Inbox/`,
-   `Notes/` and `Daily/`; change them to match your vault. If there is no board at that path,
-   press **Create board** (or just ask Cortana for one); Cortana never pretends an empty board.
-3. Open the panel with the microphone ribbon icon, or the command **Cortana: Open panel**.
+   `Notes/` and `Daily/`; change them to match your vault. If the board or daily folder is not
+   there, Cortana uses what the vault already has: the folder Obsidian's Daily notes plugin
+   writes to, and your Kanban board if there is exactly one. With no board at all, press
+   **Create board** (or just ask Cortana for one).
+3. The panel opens by itself the first time, with a short welcome that offers the first setup
+   step. Later, open it with the microphone ribbon icon or **Cortana: Open panel**.
 4. Bind a hotkey to **Cortana: Talk (start or stop listening)** in Settings, Hotkeys.
 
 On first run the plugin creates the agent's files in the agent folder (`agent/` by default):

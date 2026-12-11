@@ -95,6 +95,11 @@ describe('draftConventions', () => {
     expect(/^[\x00-\x7f]*$/.test(text)).toBe(true);
   });
 
+  it('leaves out a daily folder the vault does not have', () => {
+    rmSync(path.join(vault, 'Daily'), { recursive: true, force: true });
+    expect(draftConventions(surveyVault(vault), '2026-12-11')).not.toContain('`Daily/`');
+  });
+
   it('suggests a tag per note when the vault has no tags yet', () => {
     rmSync(vault, { recursive: true, force: true });
     mkdirSync(vault);

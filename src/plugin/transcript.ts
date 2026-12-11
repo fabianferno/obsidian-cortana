@@ -34,6 +34,7 @@ export function describeSource(source?: string): string {
   }
   switch (source) {
     case 'startup-briefing': return 'Hello';
+    case 'welcome': return 'Welcome';
     case 'pulse': return 'Nudge';
     case 'note-pass': return 'Notes';
     case 'focus-nudge': case 'task-start': case 'idle-pulse': return 'Focus';

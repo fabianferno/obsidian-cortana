@@ -159,6 +159,7 @@ export type CheckinType =
   | 'evening_checkpoint'
   | 'reply'
   | 'startup'
+  | 'welcome'
   | 'focus_drift';
 
 export interface AgentReply {

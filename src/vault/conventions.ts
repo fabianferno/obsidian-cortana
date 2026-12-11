@@ -32,6 +32,8 @@ export interface VaultSurvey {
   bases: Array<{ path: string; tags: string[] }>;
   /** The board path when the board exists. */
   board: string | null;
+  /** The daily notes folder when it exists. */
+  daily?: string | null;
 }
 
 function read(file: string): string {
@@ -124,6 +126,7 @@ export function surveyVault(vaultPath: string): VaultSurvey {
       tags: baseTags(read(f)),
     })),
     board: existsSync(path.join(vaultPath, layout.boardPath)) ? layout.boardPath : null,
+    daily: layout.dailyFolder && existsSync(path.join(vaultPath, layout.dailyFolder)) ? layout.dailyFolder : null,
   };
 }
 
@@ -144,7 +147,7 @@ export function draftConventions(s: VaultSurvey, today: string): string {
     folders.push(`- \`${f.folder}/\` (${plural(f.notes, 'note')})`);
   }
   if (s.rootNotes) folders.push(`- The vault root holds ${plural(s.rootNotes, 'note')}.`);
-  if (dailyFolder) folders.push(`- \`${dailyFolder}/\`: daily notes. Private: AIs never read or write them.`);
+  if (dailyFolder && s.daily === dailyFolder) folders.push(`- \`${dailyFolder}/\`: daily notes. Private: AIs never read or write them.`);
   if (agentFolder) folders.push(`- \`${agentFolder}/\`: Cortana's own files (personality, memory, log).`);
   if (s.templatesFolder) folders.push(`- \`${s.templatesFolder}/\`: note templates (below).`);
 

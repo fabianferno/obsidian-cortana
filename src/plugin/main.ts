@@ -29,6 +29,7 @@ import type { SpeechToText, TextToSpeech } from '../voice/types.js';
 import { Transcript } from './transcript.js';
 import { GlobalShortcut } from './global-shortcut.js';
 import { WorkspaceWatcher } from './workspace-watcher.js';
+import { findBoards, obsidianDailyFolder } from '../vault/setup.js';
 import { playCue } from '../voice/cue.js';
 import { VIEW_TYPE, CortanaView } from './view.js';
 import { DEFAULT_SETTINGS, CortanaSettingTab, mergeSettings, parseExtraArgs, type CortanaSettings } from './settings.js';
@@ -86,6 +87,8 @@ export default class CortanaPlugin extends Plugin {
   async onload(): Promise<void> {
     const saved = (await this.loadData()) as { settings?: Partial<CortanaSettings>; warned?: unknown } | null;
     this.settings = mergeSettings(saved?.settings);
+    // No saved data: the plugin was just installed in this vault.
+    const firstInstall = !saved;
     this.warned = Array.isArray(saved?.warned) ? saved.warned.filter((w): w is string => typeof w === 'string') : [];
     if (!Platform.isDesktopApp || !(this.app.vault.adapter instanceof FileSystemAdapter)) {
       new Notice('Cortana needs Obsidian on desktop.');
@@ -120,15 +123,20 @@ export default class CortanaPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.watcher = new WorkspaceWatcher(this.app);
       this.watcher.register(this);
-      const { boardPath, dailyFolder } = getLayout();
-      if (!existsSync(boardFile(this.vaultPath))) {
-        this.warnOnce(`board:${boardPath}`, `Cortana: no board at "${boardPath}". Ask Cortana to make one, run "Cortana: Create a board", or set the path of yours in the plugin settings.`);
-      }
-      if (dailyFolder && !existsSync(path.join(this.vaultPath, dailyFolder))) {
-        this.warnOnce(`daily:${dailyFolder}`, `Cortana: no daily notes folder at "${dailyFolder}", so the agent cannot keep out of your daily notes. Fix it in the plugin settings.`);
-      }
-      if (!conventionsFile(this.vaultPath)) {
-        this.warnOnce('conventions', 'Cortana: your vault has no AGENTS.md or CLAUDE.md telling AIs how it is organised. Cortana can draft one from your folders, tags and templates: run "Cortana: Write the vault conventions file", or ask it.');
+      this.adoptVaultLayout();
+      const { boardPath } = getLayout();
+      if (firstInstall) {
+        // The welcome in the panel offers the board and the conventions file; no notices on top.
+        this.warned.push(`board:${boardPath}`, 'conventions');
+        void this.saveData({ settings: this.settings, warned: this.warned });
+        void this.openPanel();
+      } else {
+        if (!existsSync(boardFile(this.vaultPath))) {
+          this.warnOnce(`board:${boardPath}`, `Cortana: no board at "${boardPath}". Ask Cortana to make one, run "Cortana: Create a board", or set the path of yours in the plugin settings.`);
+        }
+        if (!conventionsFile(this.vaultPath)) {
+          this.warnOnce('conventions', 'Cortana: your vault has no AGENTS.md or CLAUDE.md telling AIs how it is organised. Cortana can draft one from your folders, tags and templates: run "Cortana: Write the vault conventions file", or ask it.');
+        }
       }
       void this.startAgent();
       // Free the space Kokoro (0.1.x) used; harmless when there is nothing to remove.
@@ -559,6 +567,35 @@ export default class CortanaPlugin extends Plugin {
   }
 
   // --- settings ---
+
+  /**
+   * When the board or daily folder setting points at nothing, use what the vault already has:
+   * the folder Obsidian's Daily notes plugin writes to, and the one Kanban board if there is
+   * exactly one. A daily folder that does not exist needs nothing: there are no notes to keep out of.
+   */
+  private adoptVaultLayout(): void {
+    const found: string[] = [];
+    const { dailyFolder } = getLayout();
+    if (dailyFolder && !existsSync(path.join(this.vaultPath, dailyFolder))) {
+      const daily = obsidianDailyFolder(this.vaultPath, this.app.vault.configDir);
+      if (daily) {
+        this.settings.layout.dailyFolder = daily;
+        setLayout(this.settings.layout);
+        found.push(`keeps out of your daily notes in "${daily}"`);
+      }
+    }
+    if (!existsSync(boardFile(this.vaultPath))) {
+      const boards = findBoards(this.vaultPath);
+      if (boards.length === 1) {
+        this.settings.layout.boardPath = boards[0];
+        setLayout(this.settings.layout);
+        found.push(`uses your board "${boards[0]}"`);
+      }
+    }
+    if (!found.length) return;
+    void this.saveData({ settings: this.settings, warned: this.warned });
+    new Notice(`Cortana ${found.join(' and ')}. Change either in the plugin settings.`, 15000);
+  }
 
   /** A setup warning, shown once per path rather than on every launch. */
   private warnOnce(key: string, text: string): void {

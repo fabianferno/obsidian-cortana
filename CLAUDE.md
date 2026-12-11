@@ -77,7 +77,10 @@ tag equal to the version (no "v"). `.github/workflows/release.yml` builds and at
   `write_conventions` action (and a command and settings button) drafts `AGENTS.md` from a survey
   of folders, tags, templates, `.base` filters and the board, plus a `CLAUDE.md` of `@AGENTS.md`;
   never over an existing file. `src/vault/templates.ts` fills `{{title}}`/`{{date}}` and the common
-  Templater commands; a template with other script code is skipped.
+  Templater commands; a template with other script code is skipped. `src/vault/setup.ts` finds what
+  a new vault already has (Obsidian's daily notes folder, a lone Kanban board); the plugin adopts
+  them when the settings point at nothing. The first start runs a `welcome` turn instead of
+  catching up a check-in.
 - `src/vault/repair.ts` - the `repair_board` action: the engine sends the whole corrected board,
   `checkBoardRepair` refuses it if any card, id, column, frontmatter or settings would be lost or
   known damage (line-number prefixes, doubled checkboxes, double ids) is left. `/undoboard` reverts.

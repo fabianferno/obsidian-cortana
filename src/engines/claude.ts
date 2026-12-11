@@ -7,6 +7,8 @@ const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
 export interface ClaudeParseState {
   hadText: boolean;
+  /** A new message began after some text: the next text starts a new paragraph. */
+  breakDue?: boolean;
 }
 
 export interface ClaudeParsed {
@@ -33,11 +35,14 @@ export function parseClaudeLine(obj: JsonObject, state: ClaudeParseState): Claud
     const delta = asObject(ev.delta);
     const text = asString(delta.text);
     if (ev.type === 'message_start' && state.hadText) {
-      // A new assistant message after a tool call: keep its words apart from the last ones.
-      out.events.push({ type: 'text', text: '\n' });
+      // A new assistant message after a tool call. Its words start a new paragraph, but
+      // only if it says anything: tool rounds with no text in between add no empty lines.
+      state.breakDue = true;
     } else if (ev.type === 'content_block_delta' && delta.type === 'text_delta' && text) {
+      const prefix = state.breakDue ? '\n\n' : '';
+      state.breakDue = false;
       state.hadText = true;
-      out.events.push({ type: 'text', text });
+      out.events.push({ type: 'text', text: prefix + text });
     }
   } else if (obj.type === 'assistant' && topLevel) {
     for (const item of asArray(asObject(obj.message).content)) {

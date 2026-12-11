@@ -2,6 +2,24 @@
 
 Open threads to pick up later. Newest first.
 
+## First-run test on a fresh vault (2026-12-11, fixed in 0.6.2)
+
+Installed 0.6.1 from the GitHub release into a separate Obsidian on an empty vault, changing
+nothing, and used it as a new user would. What went wrong, and the fix:
+- Four notices at once (no board, no daily folder, no conventions file, plus a midday check-in).
+  Now the panel opens once with a welcome that offers one setup step; no notices on first install.
+- A midday check-in about "the morning plan" seconds after installing. The first start now marks
+  today's past check-ins done and says hello instead.
+- "No daily notes folder ... cannot keep out of your daily notes" on a vault that has no daily
+  notes. Now it says nothing then, and adopts the folder from Obsidian's Daily notes settings
+  when the configured one is missing. A lone Kanban board elsewhere is adopted the same way.
+- Replies after several tool rounds had long runs of empty lines (one per Claude Code message).
+  Now one paragraph break, only when text follows.
+- The conventions draft listed `Daily/` though the vault had no such folder.
+What went right: the no-board reply offered to make one, the board and conventions file were made
+on a yes, Sam's note got a dated Timeline line, and a new idea became an Inbox note.
+Still open: the new note's Timeline quoted the user's typed words with `[Source: voice chat]`.
+
 ## Offer to write the vault's conventions file (decided 2026-12-10, built 2026-12-11 in 0.6.0)
 
 Built: `src/vault/conventions.ts`, the `write_conventions` action, the command "Write the

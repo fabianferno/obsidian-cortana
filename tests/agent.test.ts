@@ -232,6 +232,7 @@ describe('Agent', () => {
     onTestFinished(() => { vi.useRealTimers(); });
     agent.stop();
     await store.setSessionState('graduation', JSON.stringify({ asked: {}, report: { moved: ['Maria B'], asked: [], trashed: [] } }));
+    await store.setSessionState('last_greeting', '1'); // greeted long ago: not the first run
     const greeter = new Agent(vault, store, (sys) => {
       const e = new FakeEngine(sys, () => 'Morning. Maria B moved to your notes.');
       engines.push(e);
@@ -242,6 +243,37 @@ describe('Agent', () => {
     expect(engines.at(-1)!.prompts[0]).toContain('- Moved to notes: Maria B');
     await vi.waitFor(async () => expect(JSON.parse((await store.getSessionState('graduation'))!).report.moved).toEqual([]));
     greeter.stop();
+  });
+
+  it('the first start welcomes the user instead of catching up a check-in', async () => {
+    const afternoon = new Date();
+    afternoon.setHours(15, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'], now: afternoon });
+    onTestFinished(() => { vi.useRealTimers(); });
+    agent.stop();
+    const fresh = new Store();
+    const times = { morning: '08:00', midday: '12:00', evening: '18:00' };
+    const start = (into: AgentMessage[]) => new Agent(vault, fresh, (sys) => {
+      const e = new FakeEngine(sys, () => 'Hi, I am Cortana. Want me to make you a board?');
+      engines.push(e);
+      return e;
+    }, { ...SETTINGS, checkpointTimes: times, greetOnOpen: true }, (m) => into.push(m));
+
+    const first: AgentMessage[] = [];
+    const a = start(first);
+    await a.start();
+    await vi.waitFor(() => expect(first.map(d => d.source)).toEqual(['welcome']));
+    expect(engines.at(-1)!.prompts[0]).toContain('just installed');
+    a.stop();
+
+    // Opening again the same afternoon: the midday check was marked done, not caught up.
+    const second: AgentMessage[] = [];
+    const b = start(second);
+    await b.start();
+    await new Promise(r => setTimeout(r, 50));
+    expect(second.map(d => d.source)).not.toContain('checkpoint:midday');
+    expect(second.map(d => d.source)).not.toContain('welcome');
+    b.stop();
   });
 
   it('creates starter agent files on first start', () => {

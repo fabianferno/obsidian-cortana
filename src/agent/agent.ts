@@ -170,9 +170,23 @@ export class Agent {
     this.graduationTimer = window.setInterval(() => void this.maybeGraduate(), 60 * 60 * 1000);
     if (this.settings.pulses) schedulePulse(this.config.userMeta.pulseIntervalMinutes, () => this.runPulse());
 
-    // Catch up a checkpoint missed while Obsidian was closed, else greet.
-    const missed = missedCheckpoint(this.settings.checkpointTimes, await this.lastCheckpointRuns(), new Date());
-    if (missed) {
+    // The first start in a vault: nothing was missed yet, so say hello and offer setup
+    // instead of catching up a check-in for a plan the user never made.
+    const runs = await this.lastCheckpointRuns();
+    const missed = missedCheckpoint(this.settings.checkpointTimes, runs, new Date());
+    const firstRun = !(await this.store.getSessionState('welcomed'))
+      && !Object.keys(runs).length && !(await this.store.getSessionState('last_greeting'));
+    if (firstRun) {
+      await this.store.setSessionState('welcomed', String(Date.now()));
+      if (missed) {
+        runs[missed] = localDate(new Date());
+        await this.store.setSessionState('checkpoint_last_run', JSON.stringify(runs));
+      }
+      if (this.settings.greetOnOpen) {
+        await this.store.setSessionState('last_greeting', String(Date.now()));
+        void this.runProactive('welcome', 'welcome');
+      }
+    } else if (missed) {
       void this.runCheckpoint(missed);
     } else if (this.settings.greetOnOpen && !this.isQuietHours()) {
       const last = Number(await this.store.getSessionState('last_greeting') ?? 0);

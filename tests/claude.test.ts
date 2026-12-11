@@ -18,9 +18,17 @@ describe('parseClaudeLine', () => {
     );
     expect(delta.events).toEqual([{ type: 'text', text: 'Hi' }]);
 
-    // A second assistant message after text gets a separator.
-    const next = parseClaudeLine({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start' } }, state);
-    expect(next.events).toEqual([{ type: 'text', text: '\n' }]);
+    // Messages after a tool call add one paragraph break, and only once text follows:
+    // several tool rounds with nothing said in between leave no empty lines.
+    const start = { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start' } };
+    expect(parseClaudeLine(start, state).events).toEqual([]);
+    expect(parseClaudeLine(start, state).events).toEqual([]);
+    expect(parseClaudeLine(start, state).events).toEqual([]);
+    const after = parseClaudeLine(
+      { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Done.' } } },
+      state,
+    );
+    expect(after.events).toEqual([{ type: 'text', text: '\n\nDone.' }]);
 
     const tool = parseClaudeLine(
       { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: '/v/Projects/Garden.md' } }] } },
