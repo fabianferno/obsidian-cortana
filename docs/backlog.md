@@ -103,7 +103,7 @@ streak history (more state than the check-ins need for now).
 Built: `site/`, on GitHub Pages at https://fabianferno.github.io/obsidian-cortana/. Pages over
 Vercel: a static page needs no build or functions, it deploys from the repo with no second
 service, and it carries no analytics, matching "no telemetry". The hero is the real exchange
-from the README screenshot run, streamed word by word; fonts are self-hosted (no Google
+from the README screenshot run, streamed word by word; fonts (DM Sans) are self-hosted (no Google
 requests). Not done: a custom domain.
 
 The user wants a public site for Cortana in the style of https://gbrain.io/personal: one

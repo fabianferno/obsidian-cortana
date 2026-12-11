@@ -1,14 +1,14 @@
 @font-face {
-  font-family: "Atkinson Next";
-  src: url("fonts/atkinson-next.woff2") format("woff2");
-  font-weight: 200 800;
+  font-family: "DM Sans";
+  src: url("fonts/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Atkinson Next";
-  src: url("fonts/atkinson-next-italic.woff2") format("woff2");
-  font-weight: 200 800;
+  font-family: "DM Sans";
+  src: url("fonts/dm-sans-italic.woff2") format("woff2");
+  font-weight: 100 1000;
   font-style: italic;
   font-display: swap;
 }
@@ -23,7 +23,8 @@
   --line: rgba(27, 26, 46, 0.12);
   --measure: 40rem;
   --page: 64rem;
-  font-family: "Atkinson Next", system-ui, sans-serif;
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-optical-sizing: auto;
   font-size: 112.5%;
   line-height: 1.55;
   color: var(--ink);
@@ -87,7 +88,7 @@ main { max-width: var(--page); margin: 0 auto; padding: 0 1.5rem; }
   font-size: clamp(3rem, 9vw, 6.4rem);
   line-height: 0.98;
   font-weight: 800;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.022em;
 }
 .lede {
   max-width: var(--measure);
@@ -131,7 +132,7 @@ main { max-width: var(--page); margin: 0 auto; padding: 0 1.5rem; }
   font-size: clamp(1.4rem, 3.2vw, 2.1rem);
   line-height: 1.32;
   font-weight: 500;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.006em;
 }
 .reply .w { opacity: 0; filter: blur(4px); transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 .reply.go .w { opacity: 1; filter: none; transition-delay: var(--d); }
@@ -170,7 +171,7 @@ section h2 {
   font-size: clamp(1.8rem, 4vw, 2.6rem);
   line-height: 1.1;
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.016em;
 }
 .features, .start, .privacy { padding: 5rem 0 0; }
 
