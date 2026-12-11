@@ -98,7 +98,13 @@ the context shows "Daily habits: done today / still open / missed yesterday" for
 Considered and dropped: recreating cards each day (loses ids, churns the file) and a per-habit
 streak history (more state than the check-ins need for now).
 
-## Project site, like gbrain.io/personal (added 2026-11-20)
+## Project site, like gbrain.io/personal (added 2026-11-20, built 2026-12-11)
+
+Built: `site/`, on GitHub Pages at https://fabianferno.github.io/obsidian-cortana/. Pages over
+Vercel: a static page needs no build or functions, it deploys from the repo with no second
+service, and it carries no analytics, matching "no telemetry". The hero is the real exchange
+from the README screenshot run, streamed word by word; fonts are self-hosted (no Google
+requests). Not done: a custom domain.
 
 The user wants a public site for Cortana in the style of https://gbrain.io/personal: one
 page that says what it is, who it is for and how to get it. Open questions: where it is

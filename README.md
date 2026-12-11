@@ -8,6 +8,8 @@ your computer (Claude Code, Codex or Antigravity) into a spoken assistant for yo
 it what to work on, have it move cards on your kanban board, look things up in your notes, or
 let it brief you in the morning and wind you down in the evening.
 
+Website: https://fabianferno.github.io/obsidian-cortana/
+
 ![Cortana's panel beside a note: asked what to work on, it filed the news into Maria's note and picked the next task](https://raw.githubusercontent.com/fabianferno/obsidian-cortana/main/docs/images/panel.png)
 
 - **Any engine.** Claude Code (default), Codex or Antigravity. Switch in settings. The plugin

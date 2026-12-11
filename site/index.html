@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortana for Obsidian: talk to your vault</title>
+<meta name="description" content="An Obsidian plugin you talk to. It uses the AI agent already on your computer (Claude Code, Codex or Antigravity) to keep you on track and file what you tell it into your notes.">
+<meta property="og:title" content="Cortana for Obsidian: talk to your vault">
+<meta property="og:description" content="An Obsidian plugin you talk to, powered by the AI agent already on your computer.">
+<meta property="og:image" content="https://fabianferno.github.io/obsidian-cortana/panel.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="./" aria-label="Cortana, home">
+    <svg class="orb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" class="orb-outer"/><circle cx="32" cy="32" r="16" class="orb-inner"/></svg>
+    <span>Cortana</span>
+  </a>
+  <nav aria-label="Page">
+    <a href="#what">What it does</a>
+    <a href="#privacy">Privacy</a>
+    <a href="https://github.com/fabianferno/obsidian-cortana">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Talk to your vault.</h1>
+    <p class="lede">Cortana is an Obsidian plugin you talk to. It runs on the AI agent already on your
+      computer (Claude Code, Codex or Antigravity), keeps you on track with your board, and
+      files what you tell it into your notes without touching a word you wrote.</p>
+    <p class="actions">
+      <a class="button primary" href="https://community.obsidian.md/plugins/cortana">Install from the Obsidian directory</a>
+      <a class="button" href="https://github.com/fabianferno/obsidian-cortana">Read the code</a>
+    </p>
+  </section>
+
+  <figure class="exchange" aria-label="A conversation with Cortana">
+    <p class="you">Maria can record with me on Saturday. What should I work on now?</p>
+    <p class="reply" data-stream>Good news. I noted Saturday's recording in Maria's note. Next, send her the
+      launch checklist. It's due tomorrow, and she'll want it before you record. Can you get
+      it to her in the next half hour?</p>
+    <div class="note" aria-label="Maria Silva, the note Cortana updated">
+      <p class="note-title">Maria Silva</p>
+      <ul class="note-lines">
+        <li>Producer, met at the Lisbon meetup</li>
+        <li>Helping with the podcast launch</li>
+      </ul>
+      <p class="note-heading">Timeline</p>
+      <ul class="note-lines">
+        <li class="added"><b>2026-12-11</b> | Can record with the user on Saturday, December 12 <span class="source">[Source: voice chat]</span></li>
+      </ul>
+    </div>
+    <figcaption>One real reply from Cortana, word for word. Your lines stay as you wrote them;
+      what it adds goes under Timeline, dated and sourced.</figcaption>
+  </figure>
+
+  <figure class="shot">
+    <img src="panel.png" width="2560" height="1280" loading="lazy"
+      alt="Obsidian with Maria Silva's note open and the Cortana panel on the right, showing the same exchange and an Updated Maria Silva link under the reply.">
+  </figure>
+
+  <section id="what" class="features">
+    <h2>What it does</h2>
+    <div class="feature">
+      <h3>Uses the AI you already have</h3>
+      <p>Claude Code by default, or Codex or Antigravity, with the sign-in you already use in
+        your terminal. No new account and no API key.</p>
+    </div>
+    <div class="feature">
+      <h3>Listens and speaks on your computer</h3>
+      <p>Speech recognition runs Whisper locally, and replies use your system's own voice:
+        free, private and offline after a one-time download. ElevenLabs, Sarvam and Soniox are
+        there if you want a cloud voice.</p>
+    </div>
+    <div class="feature">
+      <h3>Keeps you on track</h3>
+      <p>Morning, midday and evening check-ins, nudges in between, a timer on the card you are
+        doing, reminders before timed cards and a review every Sunday. It keeps your Backlog in
+        priority order and asks about cards that went overdue.</p>
+    </div>
+    <div class="feature">
+      <h3>Files what you mention</h3>
+      <p>Talk about a person, a project or an idea and it lands in the right note as a dated
+        line, or in a new note made from your own template. It refuses any change that would
+        drop a line you wrote.</p>
+    </div>
+    <div class="feature">
+      <h3>Follows how your vault works</h3>
+      <p>It reads the AGENTS.md or CLAUDE.md at the root of your vault. No such file? It can
+        draft one from your folders, tags, templates and bases, for you to edit.</p>
+    </div>
+    <div class="feature">
+      <h3>One memory for all your AIs</h3>
+      <p>Optional and off by default: a local server lets Claude Code, Codex, Cursor and other
+        AI apps on your computer read your notes and file into them, under the same rules.</p>
+    </div>
+  </section>
+
+  <section class="start">
+    <h2>Get started</h2>
+    <ol>
+      <li>Install <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>,
+        <a href="https://github.com/openai/codex">Codex</a> or
+        <a href="https://antigravity.google">Antigravity</a> and sign in once in a terminal.</li>
+      <li>In Obsidian, open Settings, Community plugins, Browse. Search for Cortana, then install
+        and enable it.</li>
+      <li>In Cortana's settings, pick your engine and press Check. Point it at your board and
+        your daily notes folder, or let it create a board.</li>
+      <li>Open the panel from the microphone icon and ask, "What should I work on?"</li>
+    </ol>
+    <p class="needs">Needs Obsidian 1.11.4 or newer on a desktop: macOS, Windows or Linux.</p>
+  </section>
+
+  <section id="privacy" class="privacy">
+    <h2>What leaves your computer</h2>
+    <ul>
+      <li>What you say to Cortana goes to your engine, which sends it to its own provider
+        (Anthropic, OpenAI or Google) under your sign-in, the same as using it in a terminal.</li>
+      <li>The first time you use local speech recognition, it downloads the Whisper model and the
+        ONNX runtime, checked against a fixed checksum. Nothing about you is sent.</li>
+      <li>Cloud voices are used only if you pick one and add your own key.</li>
+      <li>Your daily notes are never read. With Claude Code that is enforced by permission rules,
+        not just asked for.</li>
+      <li>No telemetry, no ads, no account. The whole list is in the
+        <a href="https://github.com/fabianferno/obsidian-cortana#network-use">README</a>.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Open source under the MIT license.
+    <a href="https://github.com/fabianferno/obsidian-cortana">Source</a>,
+    <a href="https://github.com/fabianferno/obsidian-cortana/issues">report a problem</a>.</p>
+  <p>An independent project, not affiliated with or endorsed by Microsoft. Cortana is a
+    trademark of Microsoft. Set in Atkinson Hyperlegible Next (SIL Open Font License).</p>
+</footer>
+
+<script src="stream.js" defer></script>
+</body>
+</html>

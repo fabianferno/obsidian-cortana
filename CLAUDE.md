@@ -126,6 +126,13 @@ tag equal to the version (no "v"). `.github/workflows/release.yml` builds and at
 - The MCP server binds 127.0.0.1 only and every tool goes through the rules above. Never
   expose gated config edits, `repair_board` or daily-note reads to outside AIs.
 
+## Website
+
+`site/` is the landing page (static HTML/CSS, one small script, self-hosted fonts), published to
+https://fabianferno.github.io/obsidian-cortana/ by `.github/workflows/pages.yml` on pushes that
+touch it. No analytics and no third-party requests, in keeping with the plugin. Keep its claims in
+step with the README.
+
 ## Testing
 
 Tests in `tests/` (vitest, globals). No live services: engines are faked
