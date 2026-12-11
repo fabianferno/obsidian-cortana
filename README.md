@@ -8,6 +8,8 @@ your computer (Claude Code, Codex or Antigravity) into a spoken assistant for yo
 it what to work on, have it move cards on your kanban board, look things up in your notes, or
 let it brief you in the morning and wind you down in the evening.
 
+![Cortana's panel beside a note: asked what to work on, it filed the news into Maria's note and picked the next task](https://raw.githubusercontent.com/fabianferno/obsidian-cortana/main/docs/images/panel.png)
+
 - **Any engine.** Claude Code (default), Codex or Antigravity. Switch in settings. The plugin
   uses your installed CLI and your existing sign-in; there is no extra AI account or API key.
 - **Local voice by default.** Speech recognition runs Whisper on your computer, and the agent
@@ -33,7 +35,7 @@ outside your vault. The plugin's own writes inside the vault go through Obsidian
 engine edits files the way it would in a terminal, under its own permission rules. See
 [Programs it runs](#programs-it-runs) and [Files outside your vault](#files-outside-your-vault).
 
-Desktop only (macOS, Windows, Linux). Early release (0.2.0): expect rough edges, and please
+Desktop only (macOS, Windows, Linux). Early release: expect rough edges, and please
 [open an issue](https://github.com/fabianferno/obsidian-cortana/issues) when something
 breaks.
 

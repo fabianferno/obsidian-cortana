@@ -295,8 +295,8 @@ Still open:
     (only a Shopify marketing tool), Brio (interview coach, business phone line). A
     USPTO search is still worth doing on the final pick.
 - **README.**
-  - Add a GIF or screenshot of the panel near the top. The directory listing shows
-    the README, so this matters most for discovery.
+  - Done 2026-12-11: screenshot of the panel near the top (`docs/images/panel.png`), taken
+    from a real run in a separate Obsidian instance on a demo vault, never the user's vault.
   - Done 2026-11-20: Credits section (transformers.js Apache-2.0, ONNX Runtime MIT, Whisper MIT).
   - Update the install section once the plugin is listed.
 - **Manifest:** done 2026-11-20, `authorUrl` added. Add `fundingUrl` only if taking donations.
