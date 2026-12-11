@@ -7,7 +7,7 @@ import { captureToNote } from '../src/journal/capture.js';
 import { handlePersonMention } from '../src/journal/people.js';
 import { handleLiteratureMention } from '../src/journal/literature.js';
 import { fsVaultOps } from '../src/vault/ops.js';
-import { fillTemplate } from '../src/vault/templates.js';
+import { canFillTemplate, fillTemplate } from '../src/vault/templates.js';
 
 let vault: string;
 let neurons: string;
@@ -58,7 +58,7 @@ describe('captureToNote with the vault templates', () => {
     mkdirSync(path.join(vault, 'Meta', 'Templates'), { recursive: true });
     writeFileSync(path.join(vault, 'Meta', 'Templates', 'New Literature.md'), literatureTemplate);
     writeFileSync(path.join(vault, 'Meta', 'Templates', 'New Seedling.md'), '---\ntags:\naliases:\n---\n# {{title}}\n');
-    writeFileSync(path.join(vault, 'Meta', 'Templates', 'Scripted.md'), '---\ntags:\n  - concept\n---\n# <% tp.file.title %>\n');
+    writeFileSync(path.join(vault, 'Meta', 'Templates', 'Scripted.md'), '---\ntags:\n  - concept\n---\n# <%* tR += tp.file.title %>\n');
   }
 
   it('starts a new note from the template whose type tag matches, keeping its tags and properties', async () => {
@@ -87,6 +87,46 @@ describe('fillTemplate', () => {
   it('fills title, date with a format, and time', () => {
     const now = new Date(2026, 10, 21, 9, 5);
     expect(fillTemplate('{{Title}} {{date}} {{date:DD/MM/YYYY}} {{time}}', 'Dune', now)).toBe('Dune 2026-11-21 21/11/2026 09:05');
+  });
+
+  it('fills the common Templater commands', () => {
+    const now = new Date(2026, 10, 21, 9, 5, 7);
+    const text = [
+      '# <% tp.file.title %>',
+      'created: <% tp.file.creation_date() %>',
+      'day: <% tp.date.now("dddd, D MMMM YYYY") %>',
+      'next: <%tp.date.now("YYYY-MM-DD", 1)%> prev: <% tp.date.yesterday() %> then: <% tp.date.tomorrow(\'DD.MM.YY\') %>',
+      'today: <% tp.date.today("[Week] ww") %> at <%- tp.date.now("HH:mm:ss") -%>',
+      'body: <% tp.file.cursor(1) %>',
+    ].join('\n');
+    expect(fillTemplate(text, 'Dune', now)).toBe([
+      '# Dune',
+      'created: 2026-11-21 09:05',
+      'day: Saturday, 21 November 2026',
+      'next: 2026-11-22 prev: 2026-11-20 then: 22.11.26',
+      'today: Week ww at 09:05:07',
+      'body: ',
+    ].join('\n'));
+  });
+
+  it('tells a template it can fill from one with script code', () => {
+    expect(canFillTemplate('# <% tp.file.title %>\n<% tp.file.cursor() %>')).toBe(true);
+    expect(canFillTemplate('# {{title}}')).toBe(true);
+    expect(canFillTemplate('<%* tR += "x" %>')).toBe(false);
+    expect(canFillTemplate('<% tp.system.prompt("Who?") %>')).toBe(false);
+    expect(canFillTemplate('<% tp.date.now("YYYY", 0, tp.file.title, "YYYY") %>')).toBe(false);
+  });
+
+  it('starts a new note from a Templater template it can fill', async () => {
+    mkdirSync(path.join(vault, '.obsidian'), { recursive: true });
+    writeFileSync(path.join(vault, '.obsidian', 'templates.json'), '{"folder": "Templates"}');
+    mkdirSync(path.join(vault, 'Templates'), { recursive: true });
+    writeFileSync(path.join(vault, 'Templates', 'Person.md'), '---\ntags:\n  - people\ncreated: <% tp.date.now("YYYY-MM-DD") %>\n---\n# <% tp.file.title %>\n<% tp.file.cursor() %>\n');
+    const res = await captureToNote(fsVaultOps(vault), vault, { title: 'Maria', noteType: 'people', text: 'met at EthCC', date: '2026-11-21' });
+    const body = readFileSync(res.filePath, 'utf-8');
+    expect(body).toMatch(/^---\ntags:\n  - people\ncreated: \d{4}-\d{2}-\d{2}\n---\n# Maria\n/);
+    expect(body).not.toContain('<%');
+    expect(body).toContain('met at EthCC [Source: voice chat]');
   });
 });
 

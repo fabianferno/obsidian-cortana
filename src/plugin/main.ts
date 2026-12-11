@@ -35,6 +35,7 @@ import { DEFAULT_SETTINGS, CortanaSettingTab, mergeSettings, parseExtraArgs, typ
 import { McpHandler, newToken, startMcpServer, type RunningServer } from '../mcp/server.js';
 import { appendAgentLog } from '../vault/agent-log.js';
 import { createBoard } from '../vault/writer.js';
+import { conventionsFile, writeConventions } from '../vault/conventions.js';
 import { localDate } from '../checkins/scheduler.js';
 import type { NoteChange } from '../agent/changes.js';
 
@@ -104,6 +105,7 @@ export default class CortanaPlugin extends Plugin {
     this.addCommand({ id: 'stop', name: 'Stop speaking', callback: () => this.interrupt() });
     this.addCommand({ id: 'new-conversation', name: 'New conversation', callback: () => void this.newConversation() });
     this.addCommand({ id: 'create-board', name: 'Create a board', callback: () => void this.makeBoard() });
+    this.addCommand({ id: 'write-conventions', name: 'Write the vault conventions file', callback: () => void this.makeConventions() });
 
     const shortcutError = this.applyGlobalShortcut();
     if (shortcutError) new Notice(`Cortana shortcut: ${shortcutError} Change it in the plugin settings.`, 10000);
@@ -124,6 +126,9 @@ export default class CortanaPlugin extends Plugin {
       }
       if (dailyFolder && !existsSync(path.join(this.vaultPath, dailyFolder))) {
         this.warnOnce(`daily:${dailyFolder}`, `Cortana: no daily notes folder at "${dailyFolder}", so the agent cannot keep out of your daily notes. Fix it in the plugin settings.`);
+      }
+      if (!conventionsFile(this.vaultPath)) {
+        this.warnOnce('conventions', 'Cortana: your vault has no AGENTS.md or CLAUDE.md telling AIs how it is organised. Cortana can draft one from your folders, tags and templates: run "Cortana: Write the vault conventions file", or ask it.');
       }
       void this.startAgent();
       // Free the space Kokoro (0.1.x) used; harmless when there is nothing to remove.
@@ -575,6 +580,28 @@ export default class CortanaPlugin extends Plugin {
     } catch (err) {
       new Notice(`Could not create the board: ${(err as Error).message}`);
     }
+  }
+
+  /** Drafts AGENTS.md (and a CLAUDE.md importing it) from the vault, unless either exists, and opens it. */
+  async makeConventions(): Promise<void> {
+    const existing = conventionsFile(this.vaultPath);
+    if (existing) {
+      new Notice(`Your vault already has ${existing}. Edit it to change how AIs work in your vault.`);
+      return;
+    }
+    try {
+      await writeConventions(this.vaultOps(), this.vaultPath, localDate(new Date()));
+      new Notice('Wrote AGENTS.md from your folders, tags and templates. It is yours to edit.');
+      const file = this.app.vault.getFileByPath('AGENTS.md');
+      if (file) await this.app.workspace.getLeaf(true).openFile(file);
+    } catch (err) {
+      new Notice(`Could not write the conventions file: ${(err as Error).message}`);
+    }
+  }
+
+  /** The vault's conventions file, or null. */
+  conventions(): string | null {
+    return conventionsFile(this.vaultPath);
   }
 
   /** True when the board note exists. */

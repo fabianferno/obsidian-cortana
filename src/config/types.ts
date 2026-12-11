@@ -180,6 +180,7 @@ export type VaultAction =
   | { type: 'sort_column'; column: string }
   | { type: 'remove_task'; task: string }
   | { type: 'create_board' }
+  | { type: 'write_conventions' }
   | { type: 'set_estimate'; minutes: number; task?: string }
   | { type: 'propose_config_edit'; file: ConfigFile; section: string;
       operation: ConfigEditOperation; content: string; rationale: string;

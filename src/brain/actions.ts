@@ -30,6 +30,7 @@ export const ACTION_SCHEMA: Record<string, string[]> = {
   sort_column: ['column'],
   remove_task: ['task'],
   create_board: [],
+  write_conventions: [],
   set_estimate: ['minutes'],
   note: ['title', 'noteType', 'text'],
   people_note: ['name', 'note'],
@@ -165,6 +166,8 @@ export function describeActions(actions: VaultAction[] | undefined): string {
           return 'Repaired the board. Say /undoboard to put it back.';
         case 'create_board':
           return `Made your board with Backlog, To Do, Doing and Done columns.`;
+        case 'write_conventions':
+          return 'Wrote AGENTS.md from your folders, tags and templates. Edit it any time.';
         case 'note':
           return `Noted in "${action.title}".`;
         case 'people_note':

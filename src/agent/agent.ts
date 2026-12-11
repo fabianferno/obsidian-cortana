@@ -5,6 +5,7 @@
 // back: replies stream through ReplyHandlers, proactive messages (briefings,
 // nudges) arrive through `deliver`.
 
+import { conventionsFile } from '../vault/conventions.js';
 import { createHash, randomUUID } from 'crypto';
 import { asArray, asObject, parseJson } from '../utils/json.js';
 import { existsSync, readFileSync } from 'fs';
@@ -428,11 +429,12 @@ export class Agent {
   private ensureEngine(): EngineSession {
     const c = this.config;
     const st = this.settings;
-    const key = createHash('sha1').update([c.soul, c.identity, c.user, c.goals, String(st.capture), JSON.stringify(st.speech ?? null), st.name ?? '', st.userTitle ?? ''].join('\0')).digest('hex');
+    const conventions = conventionsFile(this.vaultPath);
+    const key = createHash('sha1').update([c.soul, c.identity, c.user, c.goals, String(st.capture), JSON.stringify(st.speech ?? null), st.name ?? '', st.userTitle ?? '', conventions ?? ''].join('\0')).digest('hex');
     if (!this.engine || key !== this.personaKey) {
       // Personality changed (or first turn): start a conversation with the new prompt.
       this.engine?.close();
-      this.engine = this.makeEngine(buildSystemPrompt(c, { capture: st.capture, speech: st.speech, name: st.name, userTitle: st.userTitle }));
+      this.engine = this.makeEngine(buildSystemPrompt(c, { capture: st.capture, speech: st.speech, name: st.name, userTitle: st.userTitle, conventions }));
       this.personaKey = key;
     }
     return this.engine;

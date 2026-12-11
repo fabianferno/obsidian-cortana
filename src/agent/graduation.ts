@@ -6,6 +6,7 @@
 // first. The engine only reads and decides, in its own read-only session; every
 // write happens here, and a rewrite that drops any of the user's lines is refused.
 
+import { conventionsFile } from '../vault/conventions.js';
 import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from 'fs';
 import path from 'path';
 import type { EngineSession } from '../engines/types.js';
@@ -152,7 +153,7 @@ export function parseGraduationReply(raw: string): GraduationAction[] {
   return extractActionBlocks(raw).actions.map(toAction).filter((a): a is GraduationAction => a !== null);
 }
 
-export function buildGraduationSystemPrompt(): string {
+export function buildGraduationSystemPrompt(conventions: string | null = null): string {
   const { captureFolder, notesFolder, dailyFolder } = getLayout();
   return `You tend the user's quick-capture notes in their Obsidian vault (your working directory).
 Notes start in "${captureFolder}/". Ready notes move to "${notesFolder}/". You run in the
@@ -160,7 +161,9 @@ background; the user does not read this conversation.
 
 You may read and search the vault with your tools. You cannot edit files: you reply with one
 action and the plugin applies it. NEVER read, search or open anything under "${dailyFolder}/".
-Follow the vault's own conventions (its CLAUDE.md or AGENTS.md: tags, templates, naming).
+${conventions
+    ? `Follow the vault's conventions in "${conventions}" at its root (tags, templates, naming, note shape). Read it first.`
+    : 'The vault has no conventions file: follow what its other notes do.'}
 
 For each note you are given, decide one of:
 1. Ready: it says what the subject is and why it matters to the user. A person: who they are
@@ -180,10 +183,12 @@ Writing a note (graduate_note content, and optional ask_note content):
   question callout.
 - Shape: frontmatter, "# Title", a summary of one to three lines under the title (the only part
   in your own words), the user's text, "## Timeline" with dated lines for facts you add
-  (- **YYYY-MM-DD** | fact [Source: <note it came from>]), then "##### References".
+  (- **YYYY-MM-DD** | fact [Source: <note it came from>]), then "##### References" if the vault's
+  notes end with one.
 - Add facts only from other notes in the vault, never from your own knowledge. No guessing:
   leave out anything you cannot point to a note for.
-- Exactly one type tag in the frontmatter, from the vault's tags. No maturity tags. Fill empty
+- Tags as the vault's conventions say; without them, one type tag from tags the vault already
+  uses. Fill empty
   frontmatter fields only from facts in the note or linked notes; keep the rest as it is.
 - Remove empty template padding (runs of blank lines).
 
@@ -234,7 +239,7 @@ export class Graduation {
       await saveGraduationState(this.store, state);
       return result;
     }
-    const engine = this.makeEngine(buildGraduationSystemPrompt());
+    const engine = this.makeEngine(buildGraduationSystemPrompt(conventionsFile(this.vaultPath)));
     try {
       for (const c of candidates) {
         try {

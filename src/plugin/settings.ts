@@ -319,6 +319,15 @@ export class CortanaSettingTab extends PluginSettingTab {
           this.refresh();
         })),
       },
+      {
+        name: 'No conventions file yet',
+        desc: 'AIs work best in your vault when an AGENTS.md or CLAUDE.md at its root says how it is organised. Cortana can draft AGENTS.md from your folders, tags, templates and bases, for you to edit.',
+        visible: () => !this.plugin.conventions(),
+        build: setting => setting.addButton(b => b.setButtonText('Write conventions file').onClick(async () => {
+          await this.plugin.makeConventions();
+          this.refresh();
+        })),
+      },
       layoutText('Agent folder', 'Where soul.md, identity.md, user.md, goals.md and memory.md live. Created on first run.', 'agentFolder'),
       layoutText('Capture folder', 'Quick capture. New notes start here; the daily pass moves them to the notes folder when they are ready. Empty turns the pass off.', 'captureFolder'),
       layoutText('Notes folder', 'Where finished notes go.', 'notesFolder'),

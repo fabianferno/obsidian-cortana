@@ -72,6 +72,12 @@ tag equal to the version (no "v"). `.github/workflows/release.yml` builds and at
   Its cards never leave it: the done-sweep skips it, a move to Done/Archive ticks the card in
   place, other moves are refused, and `Agent.resetDailyIfNewDay` unticks them once a day
   (4am turn), storing yesterday's unticked cards for the context.
+- `src/vault/conventions.ts` - the vault's conventions file (`AGENTS.md` or `CLAUDE.md` at its
+  root). The prompts tell the engine to follow it; without one they give defaults. The
+  `write_conventions` action (and a command and settings button) drafts `AGENTS.md` from a survey
+  of folders, tags, templates, `.base` filters and the board, plus a `CLAUDE.md` of `@AGENTS.md`;
+  never over an existing file. `src/vault/templates.ts` fills `{{title}}`/`{{date}}` and the common
+  Templater commands; a template with other script code is skipped.
 - `src/vault/repair.ts` - the `repair_board` action: the engine sends the whole corrected board,
   `checkBoardRepair` refuses it if any card, id, column, frontmatter or settings would be lost or
   known damage (line-number prefixes, doubled checkboxes, double ids) is left. `/undoboard` reverts.

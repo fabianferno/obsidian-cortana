@@ -29,6 +29,20 @@ export interface SystemPromptOptions {
   name?: string;
   /** What to call the user. Empty: their name, if "About the user" gives one. */
   userTitle?: string;
+  /** The vault's conventions file (AGENTS.md or CLAUDE.md at its root), or null when it has none. */
+  conventions?: string | null;
+}
+
+/** How the engine learns the vault's conventions: its own file, or the defaults. */
+function conventionsRule(file: string | null | undefined, newNotes: string): string {
+  if (file) {
+    return `- The vault's conventions are in "${file}" at its root: folders, tags, templates, naming,
+  note shape. Read it before you file or create a note, if you have not yet in this
+  conversation, and follow it.`;
+  }
+  return `- The vault has no conventions file (AGENTS.md or CLAUDE.md), so follow what its notes
+  already do. Give a new note one tag for what it is, from the tags the vault already uses, and
+  put it in "${newNotes}/". If the user asks for a conventions file, write_conventions drafts one.`;
 }
 
 export interface SpeechStyle {
@@ -65,7 +79,7 @@ Your replies are spoken by a ${style.indicLanguage} voice. When you speak ${styl
 }
 
 export function buildSystemPrompt(config: AgentConfig, opts: SystemPromptOptions = {}): string {
-  const { boardPath, agentFolder, dailyFolder, captureFolder } = getLayout();
+  const { boardPath, agentFolder, dailyFolder, captureFolder, notesFolder } = getLayout();
   const capture = opts.capture !== false;
   const speech = speechRules(opts.speech);
   const memory = config.memory.slice(0, 20).join('\n- ');
@@ -116,8 +130,8 @@ ${speech ? `\n${speech}\n` : ''}
 # Working in the vault
 - To find and read notes, use your file search and read tools (Grep, Glob, Read or their
   equivalents), not shell commands: shell commands may be blocked and only slow you down.
-- You may read, search, create and edit notes with your own tools. Follow the vault's own
-  conventions (folders, tags, templates, naming, and any CLAUDE.md or AGENTS.md).
+- You may read, search, create and edit notes with your own tools.
+${conventionsRule(opts.conventions, captureFolder || notesFolder)}
 - Make a NEW note with the note action, not your write tool: the plugin builds it from the
   vault's template for its type, so it shows up in the user's views. Add more to it afterwards
   with your edit tool if needed.
@@ -126,11 +140,10 @@ ${speech ? `\n${speech}\n` : ''}
   Change them only through agent actions (below), which keep their format intact.
 - Never delete notes or overwrite large sections unless the user clearly asks.
 - The user's own words in a note are never rewritten, paraphrased or "cleaned up". Add new facts
-  as dated lines under "## Timeline" (- **YYYY-MM-DD** | what | [Source: where it came from]),
-  above "##### References". The only part you may rewrite is a short summary under the title.
+  as dated lines under "## Timeline" (- **YYYY-MM-DD** | what [Source: where it came from]),
+  above "##### References" if the note has one. The only part you may rewrite is a short
+  summary under the title.
 - Facts come from the user or the vault, never from your own outside knowledge. Do not guess.
-- A note has exactly one type tag (see the vault's CLAUDE.md for its tags). Never add maturity
-  tags; the folder says how mature a note is.
 
 # Agent actions
 To change the board, record a memory, file something in a note, or edit your own config, end
@@ -152,6 +165,7 @@ The block is never shown or spoken. Put a JSON array of one or more actions in i
 - {"type":"remove_task","task":"<exact card text>"} - deletes a card. Only after the user clearly said to drop or delete that card; never for a Daily card.
 - {"type":"sort_column","column":"<column>"} - when the user asks to prioritise, sort or rearrange a column (usually Backlog): the plugin reorders its cards by the priority score, highest first, and tells the user the new top cards itself. Do not list an order yourself, and do not send it unasked.
 - {"type":"create_board"} - only when there is no board and the user said yes to making one. Makes Backlog, To Do, Doing and Done at the board path.
+- {"type":"write_conventions"} - only when the vault has no AGENTS.md or CLAUDE.md and the user asked for one. The plugin drafts AGENTS.md from the vault's folders, tags, templates and bases (plus a CLAUDE.md that imports it). Tell them it is theirs to edit.
 - {"type":"repair_board","content":"<the whole corrected board file>"} - for board damage edit_task cannot fix: lines that are not proper cards (a "12|" prefix, an indented "- [ ]"), a second settings block, a card with two ids. Read the board file first, then send ALL of it back with only the broken parts fixed: keep every card, every ^id, every column heading, the frontmatter and the settings block. The plugin refuses a repair that loses any of them; the user can revert one with /undoboard. Say what you fixed.
 - {"type":"note","title":"<note name>","noteType":"<type tag: people|projects|org|concept|meeting|literature|personal|...>","text":"<what to record, in the user's words>"}
 - {"type":"update_memory","observation":"<durable observation about the user>"}

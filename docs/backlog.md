@@ -2,7 +2,16 @@
 
 Open threads to pick up later. Newest first.
 
-## Offer to write the vault's conventions file (decided 2026-12-10)
+## Offer to write the vault's conventions file (decided 2026-12-10, built 2026-12-11 in 0.6.0)
+
+Built: `src/vault/conventions.ts`, the `write_conventions` action, the command "Write the
+vault conventions file", a settings button and a one-time notice. Prompts now say "follow the
+vault's conventions file" when there is one, and give the defaults only when there is none;
+"never add maturity tags" and "exactly one type tag" left the prompt (the user's vault
+CLAUDE.md says both). Templater templates are filled when they use only title, date and cursor
+commands. The engine does not offer the file on its own: a voice offer every session would
+nag, so the offer is the one-time notice. Not done: a template with no tag matched by file
+name ("Person.md" for people).
 
 Cortana works well in the user's vault because its root `CLAUDE.md` holds the conventions
 (note shape, tag table, flat folders) and the engine runs in the vault, so Claude Code loads it.

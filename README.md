@@ -183,6 +183,16 @@ emoji with me".
   `- **2026-11-14** | moving to Bangalore [Source: voice chat]` under `## Timeline`. Anything
   new becomes a note in the capture folder with one type tag. Turn this off with **File things
   from conversations**.
+- **Your templates.** A new note starts from your own template for its type (from the folder
+  set in the Templates or Templater plugin): the template whose first tag is the note's type
+  wins. Templater templates work when they only use the title, date and cursor commands; one
+  with other script code is skipped.
+- **Your conventions.** Cortana and the AI behind it follow the `AGENTS.md` or `CLAUDE.md` at
+  the root of your vault: folders, tags, templates, how notes look. If you have neither,
+  Cortana can draft `AGENTS.md` from what is in your vault (folders, tags in use, templates,
+  bases, the board), with a one-line `CLAUDE.md` that points to it. Run **Cortana: Write the
+  vault conventions file**, use the button in the settings, or ask. It is yours to edit, and
+  an existing file is never touched.
 - **The daily note pass.** Once a day while Obsidian is open (outside quiet hours), the agent
   looks at up to five capture notes (**Notes per day**): first notes where you answered its
   question, then notes nobody has edited for 48 hours. For each it either

@@ -20,6 +20,8 @@ import type { NoteChange } from './changes.js';
 import { createLogger } from '../utils/logger.js';
 import { vaultRel, type VaultOps } from '../vault/ops.js';
 import { repairBoard } from '../vault/repair.js';
+import { conventionsFile, writeConventions } from '../vault/conventions.js';
+import { localDate } from '../checkins/scheduler.js';
 
 const logger = createLogger('actions');
 
@@ -168,6 +170,13 @@ export async function executeVaultActions(
           if (await createBoard(ops, vaultPath)) onChange({ kind: 'created', path: getLayout().boardPath });
           else fail(`There is already a board at "${getLayout().boardPath}", so I left it as it is.`);
           break;
+        case 'write_conventions': {
+          const existing = conventionsFile(vaultPath);
+          const written = existing ? null : await writeConventions(ops, vaultPath, localDate(new Date()));
+          if (!written) fail(`The vault already has ${existing ?? 'a conventions file'}, so I left it as it is.`);
+          else for (const file of written) onChange({ kind: 'created', path: file });
+          break;
+        }
         case 'note': {
           const res = await captureToNote(ops, vaultPath, { title: action.title, noteType: action.noteType, text: action.text, ...(action.source ? { source: action.source } : {}) });
           logger.info(`Captured to ${res.filePath} (${res.action})`);

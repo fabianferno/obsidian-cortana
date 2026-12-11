@@ -8,6 +8,7 @@ import { Store } from '../src/store/store.js';
 import { fsVaultOps } from '../src/vault/ops.js';
 import { setLayout, setVaultPath } from '../src/config/paths.js';
 import { buildSystemPrompt } from '../src/brain/prompt-builder.js';
+import { buildGraduationSystemPrompt } from '../src/agent/graduation.js';
 import { loadAgentConfig } from '../src/config/loader.js';
 import { suppressPulses, resumePulses } from '../src/checkins/scheduler.js';
 import type { EngineEvent, EngineSession, TurnResult } from '../src/engines/types.js';
@@ -191,6 +192,14 @@ describe('Agent', () => {
     expect(prompt).toContain('never ask the user where\n  something should go');
     expect(prompt).toContain("Never put words in the user's mouth");
     expect(prompt).toContain('Make a NEW note with the note action, not your write tool');
+    // Without a conventions file the engine gets defaults and can draft one; with one, it follows it.
+    expect(prompt).toContain('The vault has no conventions file');
+    expect(prompt).toContain('{"type":"write_conventions"}');
+    const withFile = buildSystemPrompt(config, { capture: true, conventions: 'CLAUDE.md' });
+    expect(withFile).toContain('The vault\'s conventions are in "CLAUDE.md" at its root');
+    expect(withFile).not.toContain('The vault has no conventions file');
+    expect(buildGraduationSystemPrompt('AGENTS.md')).toContain('conventions in "AGENTS.md"');
+    expect(buildGraduationSystemPrompt(null)).toContain('no conventions file');
     // The quoting rule is about memory and config too, so it stays when capture is off.
     expect(buildSystemPrompt(config, { capture: false })).toContain("Never put words in the user's mouth");
   });
