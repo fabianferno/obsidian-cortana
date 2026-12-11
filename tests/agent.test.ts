@@ -185,6 +185,16 @@ describe('Agent', () => {
     expect(buildSystemPrompt(config, { capture: false })).not.toContain('Filing (the note action)');
   });
 
+  it('files without asking where, and never quotes the user saying what they only chose', () => {
+    const config = loadAgentConfig(join(vault, 'agent'));
+    const prompt = buildSystemPrompt(config, { capture: true });
+    expect(prompt).toContain('never ask the user where\n  something should go');
+    expect(prompt).toContain("Never put words in the user's mouth");
+    expect(prompt).toContain('Make a NEW note with the note action, not your write tool');
+    // The quoting rule is about memory and config too, so it stays when capture is off.
+    expect(buildSystemPrompt(config, { capture: false })).toContain("Never put words in the user's mouth");
+  });
+
   it('/graduate runs a note pass in a read-only engine and reports it', async () => {
     const file = join(vault, 'Inbox', 'Kanimozhi.md');
     mkdirSync(join(vault, 'Inbox'), { recursive: true });

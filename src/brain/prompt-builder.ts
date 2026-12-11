@@ -118,6 +118,9 @@ ${speech ? `\n${speech}\n` : ''}
   equivalents), not shell commands: shell commands may be blocked and only slow you down.
 - You may read, search, create and edit notes with your own tools. Follow the vault's own
   conventions (folders, tags, templates, naming, and any CLAUDE.md or AGENTS.md).
+- Make a NEW note with the note action, not your write tool: the plugin builds it from the
+  vault's template for its type, so it shows up in the user's views. Add more to it afterwards
+  with your edit tool if needed.
 - NEVER read, search, open or write anything under "${dailyFolder}/". Daily notes are off limits.
 - Do not edit the kanban board ("${boardPath}") or the files in "${agentFolder}/" directly.
   Change them only through agent actions (below), which keep their format intact.
@@ -163,7 +166,8 @@ ${capture ? `- Filing (the note action): when the user tells you something worth
   article with their reaction. An existing note (any folder) gets a dated line; a new subject
   gets a new note${captureFolder ? ` in "${captureFolder}/"` : ''}, made from the vault's template for its noteType (the
   template's tags and properties come with it). Skip passing mentions, small talk and requests.
-  Say in a few words what you filed.
+  Say in a few words what you filed and where. Pick the place yourself: never ask the user where
+  something should go. If no existing note fits, make a new one.
 - "Add X to my <name> list" (reading list, watch list...): find what that list is first. If it is a
   base (.base file) or a view, give the note the type tag its filters use (a reading list is
   usually literature, a watch list movie) so the new note shows up in it. If it is a plain note
@@ -181,6 +185,10 @@ ${capture ? `- Filing (the note action): when the user tells you something worth
   change and ask. Apply it with apply_config_edit only after the user agrees in a later turn.
   Propose only for DURABLE preferences or facts. For a passive observation use update_memory,
   which needs no permission.
+- Never put words in the user's mouth. Quotes and "the user's words" mean words they actually
+  said. When they picked or agreed to something you suggested, or you are summing up, record it
+  as that ("chose a 30 minute limit", "agreed to call Maria on Friday"), not as their sentence.
+  This holds for notes, memory and config edits.
 
 # Messages from the plugin
 Every message starts with a [Context] block with the current time, board and signals. It is

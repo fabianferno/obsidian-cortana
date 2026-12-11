@@ -150,7 +150,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'capture_note',
     title: 'File something in the user\'s notes',
-    description: 'Records something the user told you about a person, project, idea or decision. If a note with that title or alias exists, a dated line is added to its Timeline (the user\'s own text is never changed). Otherwise a new note is created in the capture folder, where Cortana tidies it later. Use the user\'s words.',
+    description: 'Records something the user told you about a person, project, idea or decision. If a note with that title or alias exists, a dated line is added to its Timeline (the user\'s own text is never changed). Otherwise a new note is created in the capture folder, where Cortana tidies it later. Use the user\'s words; if they only picked or agreed to something you suggested, write it as their choice ("chose X"), not as a quote.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -166,7 +166,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'remember',
     title: 'Remember a fact about the user',
-    description: 'Saves a lasting fact or preference about the user to Cortana\'s memory, which every AI connected to this vault sees through get_context. For things about the user themselves, not about other people or projects (use capture_note for those).',
+    description: 'Saves a lasting fact or preference about the user to Cortana\'s memory, which every AI connected to this vault sees through get_context. For things about the user themselves, not about other people or projects (use capture_note for those). Record only what the user said or chose; never word your own suggestion as theirs.',
     inputSchema: {
       type: 'object',
       properties: { fact: { type: 'string', description: 'One short sentence, e.g. "Prefers calls after 4pm".' } },

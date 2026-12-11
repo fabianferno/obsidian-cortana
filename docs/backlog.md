@@ -2,6 +2,29 @@
 
 Open threads to pick up later. Newest first.
 
+## Offer to write the vault's conventions file (decided 2026-12-10)
+
+Cortana works well in the user's vault because its root `CLAUDE.md` holds the conventions
+(note shape, tag table, flat folders) and the engine runs in the vault, so Claude Code loads it.
+A new user's vault usually has no such file, and the prompt then imposes the user's own
+conventions: the `## Timeline` / `##### References` shape, "exactly one type tag", "never add
+maturity tags", and the people|projects|org|concept... tag list.
+
+Plan: on first run (or when asked), if the vault has neither `CLAUDE.md` nor `AGENTS.md`,
+Cortana looks at the vault (tags in use and how often, the templates folder and each
+template's tags, top-level folders, `.base` filters, whether there is a board) and offers to
+write a short conventions file at the vault root. Written only after a yes; the user edits it
+from then on. Write `AGENTS.md` with the rules and a one-line `CLAUDE.md` (`@AGENTS.md`), since
+Codex loads only `AGENTS.md` and Claude Code prefers `CLAUDE.md`. The conventions now baked
+into the prompt become the fallback for vaults with no file, not rules for everyone.
+Not a file in the agent folder: one source of truth per vault, readable by every engine and
+editable by the user (idea from the second-brain-seed "one core, many doors" convention).
+
+Related gaps found on the way: Templater templates (`<% %>`) are skipped entirely by
+`findTemplate`, and many users write templates that way; a template with no type tag (the
+user's `New seedling.md`) never matches. The user's vault got an `AGENTS.md` pointer to its
+`CLAUDE.md` on 2026-12-10 so Codex reads the conventions too.
+
 ## More things done unasked (built 2026-12-09, released in 0.5.0)
 
 The user asked what else Cortana could do proactively and said to build all six ideas.
